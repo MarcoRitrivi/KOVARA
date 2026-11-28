@@ -7,7 +7,7 @@ orchestrates, a Jetson Orin Nano infers, a Pi Agent session decides. No cloud, n
 internet exposure, no hosted API.
 
 This README is the English text of the published site
-(<https://marcoitrivi.github.io/KOVARA/>), generated verbatim from `index.html` by
+(<https://marcoritrivi.github.io/KOVARA/>), generated verbatim from `index.html` by
 `scripts/make_readme_from_site.py` (the page is bilingual IT/EN through `data-it` /
 `data-en`, so nothing here is a second, hand-written version of the same story).
 The project's operational record — status, closing checks, Italian documentation —
