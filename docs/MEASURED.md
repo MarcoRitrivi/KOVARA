@@ -42,6 +42,7 @@ $ curl -s http://192.168.1.24:8080/v1/models | python3 -c "import json,sys; prin
 | Numero | Valore | Comando |
 |---|---|---|
 | Test pytest | **137 passed in 77,33 s** (run 2026-11-26) | `cd KOVARA && .venv/bin/python -m pytest -q -p no:warnings` |
+| Test pytest (run successiva) | **146 passed** (run 2026-11-28, 1 m 10 s, `exit 0`; 146 puntini in output `-q`) | `cd KOVARA && .venv/bin/python -m pytest -q -p no:warnings` |
 | Verifiche dashboard | 44 / 44 con task reale, 41 / 41 senza LLM | `.venv/bin/python scripts/verify_dashboard.py` |
 | Carico in HTTPS | 12 / 12 task in 42,7 s | `.venv/bin/python scripts/load_test_core.py` |
 | Backup → ripristino | 31 / 31 file | `.venv/bin/python scripts/verify_backup.py` e `scripts/restore.sh` |

@@ -379,3 +379,7 @@ html.js .reveal.in { opacity: 1; transform: none; transition: opacity .7s ease, 
   .reveal { opacity: 1 !important; transform: none !important; }
   .card, .node, .stat, .expert, .clip-card { break-inside: avoid; }
 }
+
+/* Varianti IT/EN dei blocchi di comando: una sola visibile per lingua. */
+body.lang-en .it-only { display: none; }
+body.lang-it .en-only { display: none; }
