@@ -1,0 +1,26 @@
+[Unit]
+Description=llama.cpp server - Embedding Dedicated Model
+After=network.target
+
+[Service]
+Type=simple
+User=jetson
+WorkingDirectory=/home/jetson/ai/llama.cpp
+LimitMEMLOCK=infinity
+ExecStart=/home/jetson/ai/llama.cpp/build/bin/llama-server \
+  -m /home/jetson/ai/models/embeddings/nomic-embed-text-v1.5.Q4_K_M.gguf \
+  --host 0.0.0.0 \
+  --port 8081 \
+  -ngl 99 \
+  --embedding \
+  --ctx-size 4096 \
+  --batch-size 4096 \
+  --ubatch-size 4096
+ 
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

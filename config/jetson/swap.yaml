@@ -1,0 +1,251 @@
+# Configurazione llama-swap per la Jetson (nodo expert di KOVARA).
+# Origine versionata: KOVARA. Deployata su /home/jetson/ai/llama-swap/swap.yaml.
+#
+# Principi:
+# - llama-swap ascolta su 0.0.0.0:8080 (prende il posto di lfm25.service: gli id
+#   gia usati da Pi Agent restano validi grazie agli `aliases`, ma ora il routing
+#   per modello e reale)
+# - ogni llama-server generato da llama-swap ascolta SOLO su 127.0.0.1 con porta
+#   dinamica: llama-swap e l'unico punto di accesso
+# - `llama-embed.service` (Nomic, 8081) NON e' gestito da llama-swap: servizio
+#   systemd proprio, intoccabile, mai scambiato
+# - preload del modello MiniCPM5-2B all'avvio (decisione operatore 2026-11-24): lo
+#   stesso modello serve Coder e General, quindi non c'e' swap tra i due esperti.
+#   LFM2.5-8B-A1B resta dichiarato con ttl: non e' piu' precaricato, resta raggiungibile
+# - max 1 modello generativo caricato per volta; i modelli non preload hanno ttl
+#   e vengono scaricati quando idle
+# - healthCheckTimeout alto: su Orin Nano a 15W il caricamento di 5 GB e lento
+
+healthCheckTimeout: 900
+logLevel: info
+logToStdout: "proxy"
+logTimeFormat: "rfc3339"
+
+hooks:
+  on_startup:
+    # preload rimosso 2026-11-28: FLUX.2 klein 4B (esperto image) richiede ~4,5 GB
+    # liberi su Orin da 7,6 GB. Costo misurato: prima chiamata LLM dopo idle 4,76 s
+    # (a caldo 0,36 s). Ripristino: rimettere "- \"coder-minicpm5-2b\"" e SIGHUP.
+    preload: []
+
+models:
+  # General (LFM2.5-8B-A1B): NON piu' precaricato dal 2026-11-24 (decisione operatore:
+  # General = MiniCPM5-2B). Resta dichiarato per un ritorno immediato: ctx 32768,
+  # 23,5 tok/s, ma solo 1,73 GB liberi quando carico e tool calling 1 prova su 5.
+  "general-lfm25":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/lfm2.5-8b-a1b/LFM2.5-8B-A1B-UD-Q3_K_M.gguf
+      --n-gpu-layers 99
+      --ctx-size 32768
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --threads-batch 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --parallel 1
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --top-k 40
+      --repeat-penalty 1.05
+      --timeout 600
+    aliases:
+      - "LFM2.5-8B-A1B-UD-Q3_K_M.gguf"
+    ttl: 600
+    description: "KOVARA General alternativo (LFM2.5-8B-A1B Q3_K_M) - non preload dal 2026-11-24: 23,6 tok/s, ctx 32768, tool calling 1/5"
+
+  # Modello unico per Coder e General (decisione operatore 2026-11-24). ctx alzato
+  # da 4096 a 8192 perche' ora questo profilo serve anche i compiti di sintesi/chat:
+  # con cache q4_0 il KV aggiuntivo e' ~130 MB e la RAM libera misurata dopo il
+  # preload resta > 4 GB (vedi docs/CHANGELOG.md). ttl tolto: e' il preload.
+  "coder-minicpm5-2b":
+    # ttl aggiunto 2026-11-28: senza preload il modello viene scaricato dopo 300 s
+    # di inattivita', cosi' la RAM torna libera per le generazioni immagine.
+    ttl: 300
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/minicpm5-2b/MiniCPM5-2B-Q4_K_M.gguf
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --threads-batch 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --top-k 40
+      --repeat-penalty 1.05
+      --timeout 600
+    aliases:
+      - "MiniCPM5-2B-Q4_K_M.gguf"
+    description: "KOVARA Coder + General (MiniCPM5-2B Q4_K_M) - tool_calls 5/5, content pieno, preload"
+
+  # Tool-capable gia verificato con tool_calls reali (AUDIT_REPORT.md 2.8)
+  "tools-lfm3-1.7b":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/lfm3-1.7b/LFM3-1.7B-Q4_K_M.gguf
+      --n-gpu-layers 99
+      --ctx-size 4096
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --timeout 600
+    aliases:
+      - "LFM3-1.7B-Q4_K_M.gguf"
+      - "test-lfm3-1.7b"
+    ttl: 600
+    description: "Esperto tool (LFM3-1.7B Q4_K_M) - tool_calls verificati"
+
+  # Id gia dichiarati nel provider jetson di Pi Agent: ora realmente raggiungibili
+  "spark-x2.6-4b":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/spark/Spark-X2.6-4B-Q4_K_M.gguf
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --timeout 600
+    aliases:
+      - "Spark-X2.6-4B-Q4_K_M.gguf"
+    ttl: 600
+    description: "Spark X2.6 4B (id dichiarato in Pi Agent, prima non servito)"
+
+  "qwen3.8-4b-distill":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/qwen3.8-4b-distill/Qwen3.8-4B-Q4_K_M.gguf
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --timeout 600
+    ttl: 600
+    description: "Qwen3.8-4B Distill (id dichiarato in Pi Agent, prima non servito)"
+
+  # Vision e OCR: Fase 3. GGUF scaricati il 2026-11-24 con sha256 verificato
+  # (scripts/jetson_fetch_models.sh) e VERIFICATI con immagine reale tramite
+  # llama-server temporaneo (scripts/jetson_verify_vision_ocr.py):
+  #   vision MiniCPM-V-4.7-1B : 4/4 attese, 4,34 s, ~1,8 GB occupati
+  #   ocr    MiniCPM-OCR-1.0  : 2/2 attese, 2,59 s, ~1,56 GB occupati
+  # `--image-max-tokens 1024` serve a Vision: senza, il server sotto-campiona
+  # l'immagine (misurato: 304 prompt token, 2/4 attese, posizioni sbagliate).
+  # Entrambi i modelli richiedono swap del modello generativo precaricato.
+  "vision-minicpm-v47":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/minicpm-v-4.7-1b/MiniCPM-V-4_7-1B-Q4_K_M.gguf
+      --mmproj /home/jetson/ai/models/minicpm-v-4.7-1b/mmproj-model-f16-4x.gguf
+      --image-max-tokens 1024
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --threads-batch 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --parallel 1
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --timeout 600
+    aliases:
+      - "MiniCPM-V-4_7-1B-Q4_K_M.gguf"
+    ttl: 600
+    description: "KOVARA Vision (MiniCPM-V-4.7-1B Q4_K_M + mmproj f16) - verificato 4/4 su immagine reale"
+
+  # PROFILO DI VERIFICA (2026-11-27): Qwen3.5-4B per lettura di screenshot di pagine
+  # web. GGUF principale gia' presente dal 2026-05-06 (2.740.937.888 byte, arch qwen35,
+  # tag HF image-text-to-text); mmproj-BF16.gguf scaricato il 2026-11-27
+  # (675.569.344 byte, sha256 302b92d565080b9cc0281186979ae75a7429ec23d14f6f7607a035539b21f3a6,
+  # identico a HF). `--image-max-tokens 1024` come nei profili vision/ocr: budget
+  # identico = confronto onesto. Non e' ancora un esperto KOVARA: serve a misurare.
+  "qwen35-4b-web":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/qwen3.5-4b/Qwen3.5-4B-Q4_K_M.gguf
+      --mmproj /home/jetson/ai/models/qwen3.5-4b/mmproj-BF16.gguf
+      --image-max-tokens 640
+      --n-gpu-layers 99
+      --ctx-size 4096
+      --batch-size 256
+      --ubatch-size 64
+      --threads 6
+      --threads-batch 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --parallel 1
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --top-k 40
+      --repeat-penalty 1.05
+      --timeout 600
+    aliases:
+      - "Qwen3.5-4B-Q4_K_M.gguf"
+    ttl: 300
+    description: "VERIFICA 2026-11-27: Qwen3.5-4B Q4_K_M + mmproj BF16 - seconda passada (ctx 4096, batch 256, image-max-tokens 640, ttl 300) dopo OOM misurato con ctx 8192/batch 512"
+
+  "ocr-minicpm10":
+    cmd: |
+      /home/jetson/ai/llama.cpp/build/bin/llama-server
+      --host 127.0.0.1
+      --port ${PORT}
+      --model /home/jetson/ai/models/minicpm-ocr-1.0/MiniCPM-OCR-1_0-Q4_K_M.gguf
+      --mmproj /home/jetson/ai/models/minicpm-ocr-1.0/mmproj-model-f16-4x.gguf
+      --image-max-tokens 1024
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 512
+      --ubatch-size 128
+      --threads 6
+      --threads-batch 6
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --parallel 1
+      --flash-attn on
+      --jinja
+      --temp 0.2
+      --timeout 600
+    aliases:
+      - "MiniCPM-OCR-1_0-Q4_K_M.gguf"
+    ttl: 600
+    description: "KOVARA OCR (MiniCPM-OCR-1.0 Q4_K_M + mmproj f16) - verificato 2/2 su immagine reale"

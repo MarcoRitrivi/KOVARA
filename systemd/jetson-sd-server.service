@@ -1,0 +1,77 @@
+[Unit]
+Description=KOVARA Image expert (stable-diffusion.cpp sd-server, porta 8083)
+Documentation=file:///home/marco/KOVARA/docs/OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jetson
+WorkingDirectory=/home/jetson/ai
+# sd-server NON sostituisce llama-swap (8080) ne' llama-embed (8081): e' un processo
+# proprio su una porta propria. Ascolta su 0.0.0.0 perche' il Core (192.168.1.16)
+# deve raggiungerlo: stessa esposizione LAN di llama-swap, nessuna API key (dichiarato).
+#
+# Guardia RAM (misurata): la Jetson ha 7607 MB totali e llama-swap ha in preload
+# MiniCPM5-2B (~1,74 GB). SD1.5 Q4_0 richiede ~1,6-2,0 GB, FLUX.2 klein 4B 4,65 GB.
+# MemoryHigh rallenta prima di esplodere, MemoryMax fa finire SOLO sd-server (con
+# Reason=oom-kill nel journal) invece di far scegliere all'OOM-killer un altro processo.
+MemoryHigh=4200M
+MemoryMax=5200M
+TasksMax=128
+
+# Modello dichiarato nel comando: e' cio' che sd-server carica all'avvio.
+# Il model_id in config/experts.json va preso da GET /v1/models di questo servizio,
+# non da questa riga (llama.cpp risponde con il modello caricato, non con quello chiesto).
+#
+# Perche' build-cuda-min e non build-cuda (misurato, journal -k):
+#   17:56:18 OOM killer -> Killed process 16970 (cicc) anon-rss:1732716kB (-j3)
+#   18:05:00 OOM killer -> Killed process 17639 (cicc) anon-rss:4005752kB (-j1)
+#   entrambi su src/core/cuda/cute_attention.cu (CUTLASS/CuTe). Con llama-swap in
+#   preload (1,74 GB) quei 4,0 GB di picco non ci sono: la build senza CUTLASS
+#   (build-cuda-min, -DSD_CUDA_CUTLASS_PATH=) e' quella che sta in questa macchina.
+ExecStart=/home/jetson/ai/stable-diffusion.cpp/build-cuda-min/bin/sd-server \
+  --listen-ip 0.0.0.0 \
+  --listen-port 8083 \
+  -m /home/jetson/ai/models/sd1.5/stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf \
+  --offload-to-cpu \
+  --vae-tiling \
+  --mmap \
+  --weight-residency-ttl 180
+
+# Scelta dei flag misurata il 2026-11-26 sulla stessa macchina (llama-swap in preload
+# a 1,74 GB e llama-embed a 0,49 GB non toccati):
+#   SENZA --mmap: primo 512x512/20 ok (29,7 s), i successivi falliscono con
+#     [E] RAM graph capacity exceeded. Requested 95445488 bytes, 12152832 bytes available,
+#         1331733792 bytes  ->  [E] unet segment 1/1 (graph) failed during workspace allocation
+#     e HTTP 500 {"error":"line 59, column 14: diffusion compute failed"}. RSS 2,9-3,9 GB,
+#     RAM disponibile caduta a 140 MB.
+#   CON --offload-to-cpu --vae-tiling --mmap: 7/7 generazioni 512x512/20 consecutive,
+#     29,19-32,91 s ciascuna, RSS 3,41 GB, 1,7 GB liberi / 308 MB disponibili, preload
+#     llama-swap intatto (coder-minicpm5-2b) e llama-embed attivo.
+#   Nota: su Orin il driver dichiara "VRAM: 7607 MiB" = tutta la RAM di sistema, percio'
+#   i budget interni del server non vedono che 2,2 GB sono gia' usati da llama-swap.
+
+# --weight-residency-ttl: il default del binario e' -1 (pesi mai scaricati). Misurato
+# il 2026-11-26 dopo due generazioni: cgroup MemoryCurrent = 3,08 GB (RSS del processo
+# 1,01 GB) e 1,3 GB di RAM libera complessiva con llama-swap (1,74 GB) e llama-embed
+# (0,49 GB) gia' in esecuzione. 180 s di inattivita' scaricano i pesi; costo misurato
+# del ricaricamento: 29,7 s (primo task, pesi da caricare) contro 28,2 s (pesi caldi).
+
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+
+# Variante FLUX.2 klein 4B (4,65 GB di pesi: da attivare SOLO con misura reale della
+# RAM disponibile, non in contemporanza con il preload llama-swap):
+#   ExecStart=.../sd-server --listen-ip 0.0.0.0 --listen-port 8083 \
+#     --diffusion-model /home/jetson/ai/models/diffusion_models/flux-2-klein-4b-Q4_0.gguf \
+#     --vae /home/jetson/ai/models/vae/small_decoder.safetensors \
+#     --llm /home/jetson/ai/models/text_encoders/Qwen3-4B-Q3_K_M.gguf \
+#     --offload-to-cpu

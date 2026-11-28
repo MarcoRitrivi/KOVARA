@@ -1,0 +1,27 @@
+[Unit]
+Description=Llama Server con Gemma 4 su Jetson
+After=network.target
+
+[Service]
+User=jetson
+WorkingDirectory=/home/jetson/ai/llama.cpp
+ExecStart=/home/jetson/ai/llama.cpp/build/bin/llama-server \
+  --model /home/jetson/ai/models/gemma-4/gemma-4-E4B-it_Q4_K_M.gguf \
+  --host 0.0.0.0 \
+  --port 8080 \
+  --n-gpu-layers 99 \
+  --ctx-size 1024 \
+  --batch-size 128 \
+  --ubatch-size 32 \
+  --threads 4 \
+  --parallel 1 \
+  --n-predict 400 \
+  --flash-attn on \
+  --mlock \
+  --no-mmap \
+  -cb
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

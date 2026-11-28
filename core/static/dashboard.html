@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOVARA Command Center</title>
+<style>
+  :root {
+    --bg:#0b0d11; --panel:#141821; --panel2:#1b2130; --line:#2b3444; --line-glow:#3a5fa8;
+    --txt:#e9ecf3; --dim:#94a0b4; --blue:#3f9bff; --violet:#8b6cf0;
+    --ok:#3fb98c; --warn:#e0a340; --bad:#e05a5a;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, sans-serif; }
+  header { padding:16px 20px 10px; border-bottom:1px solid var(--line);
+           background:linear-gradient(120deg,#10141c,#151d2c 45%,#1b1530); }
+  h1 { margin:0; font-size:19px; letter-spacing:.06em; text-transform:uppercase; }
+  h1 span { color:var(--blue); }
+  .sub { color:var(--dim); font-size:12px; margin-top:3px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:12px 20px;
+         border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
+  input, select, button { background:var(--panel2); color:var(--txt); border:1px solid var(--line);
+    border-radius:7px; padding:8px 10px; font:inherit; }
+  input[type=password], input[type=text], input[type=search] { min-width:240px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--line-glow); box-shadow:0 0 0 1px rgba(63,155,255,.25); }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:12px; color:var(--dim); }
+  nav { display:flex; gap:6px; flex-wrap:wrap; padding:10px 20px; border-bottom:1px solid var(--line); }
+  nav button { background:transparent; border:1px solid transparent; color:var(--dim); font-size:13px; }
+  nav button.active { color:var(--txt); border-color:var(--line-glow); background:var(--panel2); }
+  main { padding:16px 20px 40px; }
+  section[hidden] { display:none; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card h2 { font-size:12px; margin:0 0 10px; color:var(--violet); text-transform:uppercase; letter-spacing:.07em; }
+  .kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .kpi div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .kpi b { display:block; font-size:19px; color:var(--blue); }
+  .kpi small { color:var(--dim); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { color:var(--dim); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  code, .mono { font-family:ui-monospace,monospace; font-size:12px; color:var(--dim); word-break:break-all; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); } .dim { color:var(--dim); }
+  .chartbox { height:210px; position:relative; }
+  .note { color:var(--dim); font-size:12px; margin-top:8px; }
+  .feed { max-height:260px; overflow:auto; }
+  footer { color:var(--dim); font-size:12px; padding:0 20px 26px; }
+  @media (max-width:640px) { main, header, nav, .bar { padding-left:12px; padding-right:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>KOVARA <span>Command Center</span></h1>
+  <div class="sub">One Core. Many Minds. — dashboard in sola lettura dentro il processo Core (Fase 5, opzione B)</div>
+</header>
+
+<div class="bar">
+  <input id="key" type="password" placeholder="API key (serve solo a ottenere la sessione)" autocomplete="off">
+  <button id="btnLogin">Accedi</button>
+  <button id="btnLogout">Esci</button>
+  <button id="btnConnect">Collega</button>
+  <button id="btnRefresh">Aggiorna dati</button>
+  <label class="pill"><input type="checkbox" id="live" checked> live (WebSocket)</label>
+  <label class="pill"><input type="checkbox" id="chartsOn" checked> grafici</label>
+  <span class="pill" id="session">nessuna sessione</span>
+  <span class="pill" id="wsState">non collegato</span>
+  <span class="pill" id="stamp">—</span>
+</div>
+
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="hardware">Hardware</button>
+  <button data-tab="experts">Modelli</button>
+  <button data-tab="queue">Smart Queue</button>
+  <button data-tab="tasks">Task</button>
+  <button data-tab="memory">Memory Explorer</button>
+  <button data-tab="log">Log</button>
+  <button data-tab="bench">Benchmark</button>
+  <button data-tab="backup">Backup</button>
+  <button data-tab="settings">Impostazioni</button>
+  <button data-tab="notify">Notifiche</button>
+</nav>
+
+<main>
+  <section id="tab-overview">
+    <div class="kpi" id="kpi"></div>
+    <div class="grid">
+      <div class="card"><h2>Risorse live (RAM disponibile · CPU)</h2><div class="chartbox"><canvas id="cLive"></canvas></div></div>
+      <div class="card"><h2>Durata media per esperto (ms)</h2><div class="chartbox"><canvas id="cExpert"></canvas></div></div>
+      <div class="card"><h2>Attività live</h2><div class="feed" id="feed"></div></div>
+      <div class="card"><h2>Coda</h2><div id="ovQueue"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-hardware" hidden>
+    <div class="kpi" id="hwKpi"></div>
+    <div class="grid">
+      <div class="card"><h2>RAM MB (usata · disponibile)</h2><div class="chartbox"><canvas id="cRam"></canvas></div></div>
+      <div class="card"><h2>CPU %</h2><div class="chartbox"><canvas id="cCpu"></canvas></div></div>
+      <div class="card"><h2>Swap usato · disco libero MB</h2><div class="chartbox"><canvas id="cSwap"></canvas></div></div>
+      <div class="card"><h2>Temperatura °C</h2><div class="chartbox"><canvas id="cTemp"></canvas></div></div>
+      <div class="card"><h2>Gate risorse</h2><div id="hwGuard"></div></div>
+      <div class="card"><h2>Cosa NON è misurato</h2><div id="hwGaps"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-experts" hidden>
+    <div class="card"><h2>Esperti e modelli caricati</h2><div id="expertsTable"></div></div>
+    <div class="card" style="margin-top:14px"><h2>Note</h2><div class="note" id="expertsNote"></div></div>
+  </section>
+
+  <section id="tab-queue" hidden>
+    <div class="grid">
+      <div class="card"><h2>Stato coda</h2><div id="queueBox"></div></div>
+      <div class="card"><h2>Token al secondo (per esperto)</h2><div class="chartbox"><canvas id="cTok"></canvas></div></div>
+    </div>
+  </section>
+
+  <section id="tab-tasks" hidden>
+    <div class="card"><h2>Task conclusi (durata ms)</h2><div class="chartbox"><canvas id="cElapsed"></canvas></div></div>
+    <div class="card" style="margin-top:14px"><h2>Task recenti</h2><div id="tasksTable"></div></div>
+  </section>
+
+  <section id="tab-memory" hidden>
+    <div class="grid">
+      <div class="card"><h2>Memoria</h2><div id="memStats"></div></div>
+      <div class="card"><h2>Ricerca (ibrida: Nomic + FTS5)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="memQuery" type="search" placeholder="testo da cercare">
+          <select id="memLimit"><option>8</option><option>16</option><option>30</option></select>
+          <button id="btnSearch">Cerca</button>
+        </div>
+        <div id="memResults"></div>
+      </div>
+      <div class="card"><h2>Documenti indicizzati</h2><div id="memDocs"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-log" hidden>
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <select id="logType"><option value="">tutti gli eventi</option></select>
+        <select id="logLimit"><option value="50">50</option><option value="150">150</option><option value="400">400</option></select>
+        <button id="btnLog">Carica</button>
+      </div>
+      <div id="logTable"></div>
+    </div>
+  </section>
+
+  <section id="tab-bench" hidden>
+    <div class="card"><h2>Token/s misurati nei benchmark</h2><div class="chartbox"><canvas id="cBench"></canvas></div></div>
+    <div class="card" style="margin-top:14px"><h2>Run di benchmark misurati</h2><div id="benchTable"></div></div>
+  </section>
+
+  <section id="tab-backup" hidden>
+    <div class="card"><h2>Backup disponibili</h2><div id="backupTable"></div></div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div class="grid">
+      <div class="card"><h2>Core e soglie</h2><div id="settingsCore"></div></div>
+      <div class="card"><h2>Esperti configurati</h2><div id="settingsExperts"></div></div>
+      <div class="card"><h2>Dashboard e metriche</h2><div id="settingsDash"></div></div>
+      <div class="card"><h2>Runtime misurato</h2><div id="settingsRuntime"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-notify" hidden>
+    <div class="grid">
+      <div class="card"><h2>Conteggi eventi (finestra metriche)</h2><div id="notifyCounts"></div></div>
+      <div class="card"><h2>Ultimi segnali di allarme</h2><div class="feed" id="notifyList"></div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Nessun dato in questa pagina: arriva solo dopo l'autenticazione. Con le sessioni JWT attive la
+  API key viene inviata <b>una sola volta</b> a <code>POST /auth/login</code>, il campo viene
+  svuotato e il browser conserva solo il token di sessione <b>in memoria</b> (niente
+  <code>sessionStorage</code>, niente <code>localStorage</code>: ricaricando la pagina si ri-accede).
+  Il WebSocket si autentica nel <b>primo frame</b> (mai nell'URL, quindi la credenziale non finisce
+  negli access log). Nessuna azione di shell o di filesystem e' esposta: solo le API autorizzate del Core.
+</footer>
+
+<script src="/static/chart.umd.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const state = {
+  ws: null, wsState: "non collegato", polls: null,
+  resources: [], events: [], summary: null, status: null, series: null,
+  charts: {}, tab: "overview", maxPoints: 240, authOk: false, dropped: 0
+};
+
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const flag = (v, yes, no) => `<span class="${v ? "ok" : "bad"}">${esc(v ? yes : no)}</span>`;
+const mb = (v) => (typeof v === "number" ? v.toFixed(0) + " MB" : "n/d");
+const ms = (v) => (typeof v === "number" ? (v >= 1000 ? (v / 1000).toFixed(2) + " s" : v.toFixed(0) + " ms") : "n/d");
+const hhmm = (ts) => new Date((ts || 0) * 1000).toLocaleTimeString("it-IT");
+const key = () => $("key").value.trim();
+
+/* Sessione dashboard: il token vive solo in questa variabile. Non viene scritto in
+   sessionStorage ne' localStorage: una pagina ricaricata deve ri-accedere. */
+const session = { token: null, expiresAt: 0, principal: null };
+
+function sessionValid() {
+  return Boolean(session.token) && session.expiresAt > Date.now() / 1000 + 1;
+}
+
+function authHeaders() {
+  if (sessionValid()) return { "Authorization": "Bearer " + session.token };
+  return { "X-API-Key": key() };
+}
+
+function renderSession() {
+  const el = $("session");
+  if (!el) return;
+  if (sessionValid()) {
+    const left = Math.max(0, Math.round(session.expiresAt - Date.now() / 1000));
+    el.textContent = `sessione: ${session.principal || "?"} · ${left} s residui`;
+    el.className = "pill ok";
+  } else if (session.token) {
+    el.textContent = "sessione scaduta: ri-accedi";
+    el.className = "pill bad";
+  } else {
+    el.textContent = "nessuna sessione (usa API key)";
+    el.className = "pill dim";
+  }
+}
+
+async function login() {
+  if (!key()) { setWsState("API key vuota", "bad"); return; }
+  const r = await fetch("/auth/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: key() }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    setWsState("accesso rifiutato (" + r.status + "): " + (body.detail || ""), "bad");
+    return;
+  }
+  session.token = body.token;
+  session.expiresAt = body.session.expires_at;
+  session.principal = body.session.principal;
+  $("key").value = "";  // la chiave non resta nel campo: la usiamo una volta sola
+  renderSession();
+  setWsState(`sessione ottenuta: scade in ${Math.round(body.session.expires_in_s)} s`, "ok");
+  await fullRefresh();
+  if ($("live").checked) connect();
+}
+
+async function logout() {
+  if (!sessionValid()) { setWsState("nessuna sessione da chiudere", "warn"); return; }
+  const r = await fetch("/auth/logout", { method: "POST", headers: { ...authHeaders() } });
+  const body = await r.json().catch(() => ({}));
+  session.token = null; session.expiresAt = 0; session.principal = null;
+  renderSession();
+  setWsState("sessione chiusa" + (body.revoked ? " (jti revocato)" : "") + ": " + (body.detail || ""), "warn");
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { ...authHeaders(), "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (r.status === 401) { setWsState(sessionValid() ? "sessione scaduta: ri-accedi" : "credenziali mancanti (401)", "bad"); return { __error: "401" }; }
+  if (r.status === 429) return { __error: "429 troppi tentativi" };
+  if (!r.ok) return { __error: "HTTP " + r.status };
+  return await r.json();
+}
+
+function setWsState(text, cls) {
+  state.wsState = text;
+  const el = $("wsState");
+  el.textContent = text;
+  el.className = "pill " + (cls || "dim");
+}
+
+/* ---------------- WebSocket ---------------- */
+function connect() {
+  if (state.ws) { try { state.ws.close(); } catch (e) {} state.ws = null; }
+  if (!sessionValid() && !key()) { setWsState("nessuna credenziale: accedi", "bad"); return; }
+  const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/live";
+  let ws;
+  try { ws = new WebSocket(url); } catch (e) { setWsState("WebSocket non disponibile: " + e.message, "bad"); return; }
+  state.ws = ws;
+  setWsState("collegamento…");
+  ws.onopen = () => {
+    // autenticazione nel primo frame: la credenziale non finisce nell'URL
+    const frame = sessionValid() ? { action: "auth", token: session.token }
+                                 : { action: "auth", api_key: key() };
+    ws.send(JSON.stringify(frame));
+    ws.send(JSON.stringify({ action: "resample" }));
+  };
+  ws.onmessage = (m) => { let f; try { f = JSON.parse(m.data); } catch (e) { return; } handleFrame(f); };
+  ws.onclose = (e) => {
+    setWsState("connessione chiusa (codice " + e.code + ")", e.code === 4401 ? "bad" : "warn");
+    state.ws = null;
+    startPollingFallback();
+  };
+  ws.onerror = () => setWsState("errore WebSocket", "bad");
+}
+
+function startPollingFallback() {
+  if (state.polls) return;
+  state.polls = setInterval(async () => {
+    if (!$("live").checked) return;
+    const res = await api("/resources");
+    if (res.snapshot) pushResource(res.snapshot);
+    const st = await api("/status");
+    if (!st.__error) { state.status = st; renderAll(); }
+  }, 10000);
+}
+
+function handleFrame(f) {
+  if (f.type === "welcome") {
+    state.authOk = true;
+    setWsState("live · principal " + (f.principal || "?"), "ok");
+    if (f.heartbeat_s) setInterval(() => { if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify({ action: "ping", ts: Date.now() / 1000 })); }, f.heartbeat_s * 1000);
+    return;
+  }
+  if (f.type === "auth_error") { setWsState("autenticazione rifiutata: " + (f.detail || ""), "bad"); return; }
+  if (f.type === "snapshot") { state.status = f.data.status; state.summary = f.data.summary; state.series = f.data.series; renderAll(); return; }
+  if (f.type === "resources") { pushResource(f.data); return; }
+  if (f.type === "event") {
+    state.events.unshift(f.data);
+    if (state.events.length > 80) state.events.pop();
+    renderFeed(); renderNotify();
+    if (["task_completed", "task_failed", "resource_warning", "expert_health_changed"].includes(f.data.event_type)) {
+      refreshStatus();
+    }
+    return;
+  }
+  if (f.type === "hub") { state.dropped = f.data.dropped_frames; return; }
+  if (f.type === "pong") { $("stamp").textContent = "live " + hhmm(Date.now() / 1000); return; }
+  if (f.type === "closed") { setWsState("chiuso dal Core: " + (f.reason || ""), "warn"); return; }
+}
+
+function pushResource(s) {
+  state.resources.push(s);
+  while (state.resources.length > state.maxPoints) state.resources.shift();
+  $("stamp").textContent = "risorse " + hhmm(s.ts);
+  renderKpi(); renderHardwareCharts(); renderOverviewChart();
+}
+
+/* ---------------- grafici ---------------- */
+function chart(id, cfg) {
+  if (!$("chartsOn").checked) return;
+  if (typeof Chart === "undefined") return;
+  const canvas = $(id);
+  if (!canvas) return;
+  if (state.charts[id]) { state.charts[id].destroy(); }
+  state.charts[id] = new Chart(canvas, cfg);
+}
+const axis = { ticks: { color: "#94a0b4", maxTicksLimit: 6 }, grid: { color: "#232a37" } };
+const legend = { labels: { color: "#94a0b4", boxWidth: 10 } };
+
+function renderOverviewChart() {
+  const pts = state.resources.slice(-120);
+  chart("cLive", {
+    type: "line",
+    data: {
+      labels: pts.map((p) => hhmm(p.ts)),
+      datasets: [
+        { label: "RAM disponibile MB", data: pts.map((p) => p.ram_available_mb), borderColor: "#3f9bff", backgroundColor: "rgba(63,155,255,.15)", borderWidth: 2, tension: .25, pointRadius: 0, fill: true, yAxisID: "y" },
+        { label: "CPU %", data: pts.map((p) => p.cpu_percent), borderColor: "#8b6cf0", borderWidth: 2, tension: .25, pointRadius: 0, yAxisID: "y2" }
+      ]
+    },
+    options: { animation: false, maintainAspectRatio: false, plugins: { legend }, scales: { x: axis, y: { ...axis, position: "left" }, y2: { ...axis, position: "right", grid: { drawOnChartArea: false } } } }
+  });
+}
+
+function renderHardwareCharts() {
+  const pts = state.resources.slice(-state.maxPoints);
+  const guard = (state.summary && state.summary.resources) || {};
+  const threshold = (state.settings && state.settings.thresholds && state.settings.thresholds.min_free_ram_mb) || null;
+  chart("cRam", {
+    type: "line",
+    data: {
+      labels: pts.map((p) => hhmm(p.ts)),
+      datasets: [
+        { label: "RAM usata MB", data: pts.map((p) => p.ram_used_mb), borderColor: "#e05a5a", borderWidth: 2, pointRadius: 0, tension: .2 },
+        { label: "RAM disponibile MB", data: pts.map((p) => p.ram_available_mb), borderColor: "#3fb98c", borderWidth: 2, pointRadius: 0, tension: .2 },
+        ...(threshold ? [{ label: "soglia minima MB", data: pts.map(() => threshold), borderColor: "#e0a340", borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 }] : [])
+      ]
+    },
+    options: { animation: false, maintainAspectRatio: false, plugins: { legend }, scales: { x: axis, y: axis } }
+  });
+  chart("cCpu", { type: "line", data: { labels: pts.map((p) => hhmm(p.ts)), datasets: [{ label: "CPU %", data: pts.map((p) => p.cpu_percent), borderColor: "#8b6cf0", borderWidth: 2, pointRadius: 0, tension: .25, fill: true, backgroundColor: "rgba(139,108,240,.15)" }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend }, scales: { x: axis, y: axis } } });
+  chart("cSwap", { type: "line", data: { labels: pts.map((p) => hhmm(p.ts)), datasets: [{ label: "swap usato MB", data: pts.map((p) => p.swap_used_mb), borderColor: "#e0a340", borderWidth: 2, pointRadius: 0 }, { label: "disco libero MB", data: pts.map((p) => p.disk_free_mb), borderColor: "#3f9bff", borderWidth: 2, pointRadius: 0, yAxisID: "y2" }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend }, scales: { x: axis, y: axis, y2: { ...axis, position: "right", grid: { drawOnChartArea: false } } } } });
+  chart("cTemp", { type: "line", data: { labels: pts.map((p) => hhmm(p.ts)), datasets: [{ label: "temperatura °C", data: pts.map((p) => p.temperature_c), borderColor: "#e0a340", borderWidth: 2, pointRadius: 0, spanGaps: true }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend: { ...legend } , subtitle: { display: true, color: "#94a0b4", text: guard.temperature_available === false ? "nessun sensore di temperatura su questo host" : "" } }, scales: { x: axis, y: axis } } });
+  $("hwGuard").innerHTML = `<table>
+    <tr><td>ammissione task</td><td>${flag(guard.admitted !== false, "consentita", "bloccata")}</td></tr>
+    <tr><td>motivi</td><td><code>${esc(JSON.stringify(guard.reasons || []))}</code></td></tr>
+    <tr><td>campioni persistiti</td><td>${guard.samples_stored ?? 0}</td></tr>
+    <tr><td>primo campione</td><td>${guard.first_sample_ts ? hhmm(guard.first_sample_ts) : "nessuno"}</td></tr>
+  </table>`;
+}
+
+function renderChartsFromSummary() {
+  const s = state.summary;
+  if (!s) return;
+  const taskMetrics = state.tasksMetric || { points: [] };
+  const experts = Object.entries(s.per_expert || {});
+  chart("cExpert", { type: "bar", data: { labels: experts.map(([k]) => k), datasets: [{ label: "durata media ms", data: experts.map(([, v]) => v.avg_ms), backgroundColor: "rgba(63,155,255,.55)", borderColor: "#3f9bff", borderWidth: 1 }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: axis, y: axis } } });
+  chart("cTok", { type: "bar", data: { labels: experts.map(([k]) => k), datasets: [{ label: "token/s (dal DB)", data: experts.map(([, v]) => v.tokens_per_s), backgroundColor: "rgba(139,108,240,.5)", borderColor: "#8b6cf0", borderWidth: 1 }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: axis, y: axis } } });
+  chart("cElapsed", { type: "bar", data: { labels: taskMetrics.points.map((p) => (p.id || "").slice(0, 8)), datasets: [{ label: "durata ms", data: taskMetrics.points.map((p) => p.elapsed_ms), backgroundColor: taskMetrics.points.map((p) => (p.status === "completed" ? "rgba(63,185,140,.5)" : "rgba(224,90,90,.5)")), borderWidth: 0 }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: axis, y: axis } } });
+}
+
+/* ---------------- rendering pannelli ---------------- */
+function renderKpi() {
+  const s = state.summary || {};
+  const r = (s.resources && s.resources.snapshot) || state.resources[state.resources.length - 1] || {};
+  const q = (state.status && state.status.queue) || s.queue || {};
+  const c = q.counts || {};
+  const lat = s.latency_ms || {};
+  const experts = state.status && state.status.experts ? Object.entries(state.status.experts) : [];
+  const giu = experts.filter(([, e]) => !e.healthy).map(([n]) => n);
+  $("kpi").innerHTML = `
+    <div><b>${esc((state.status && state.status.health && state.status.health.status) || "—")}</b><small>core</small></div>
+    <div><b>${c.completed ?? 0}</b><small>task completati</small></div>
+    <div><b>${c.running ?? 0} · ${c.queued ?? 0}</b><small>in corso · in coda</small></div>
+    <div><b>${c.failed ?? 0}</b><small>falliti</small></div>
+    <div><b>${mb(r.ram_available_mb)}</b><small>RAM libera di ${mb(r.ram_total_mb)}</small></div>
+    <div><b>${r.cpu_percent ?? "n/d"}%</b><small>CPU</small></div>
+    <div><b>${lat.p95 != null ? ms(lat.p95) : "n/d"}</b><small>latenza p95</small></div>
+    <div><b>${s.completion_tokens_per_s_avg ?? "n/d"}</b><small>token/s media</small></div>
+    <div><b>${giu.length ? esc(giu.join(", ")) : "nessuno"}</b><small>esperti giù</small></div>
+    <div><b>${s.degraded_completed ?? 0}</b><small>completati degradati</small></div>`;
+}
+
+function renderFeed() {
+  $("feed").innerHTML = `<table><tr><th>ora</th><th>evento</th><th>dettaglio</th></tr>` +
+    state.events.slice(0, 20).map((e) => `<tr><td class="mono">${hhmm(e.ts)}</td><td>${esc(e.event_type)}</td><td class="mono">${esc(JSON.stringify(e.data || {}).slice(0, 130))}</td></tr>`).join("") +
+    `</table>`;
+}
+
+function renderStatus() {
+  const st = state.status;
+  if (!st) return;
+  const q = st.queue || {};
+  const c = q.counts || {};
+  const inflight = Object.entries(q.in_flight || {});
+  $("ovQueue").innerHTML = `<table>
+    <tr><td>workers</td><td>${q.workers ?? "?"}</td></tr>
+    <tr><td>max_attempts</td><td>${q.max_attempts ?? "?"}</td></tr>
+    <tr><td>task</td><td>completed ${c.completed ?? 0} · running ${c.running ?? 0} · queued ${c.queued ?? 0} · failed ${c.failed ?? 0} · paused ${c.paused ?? 0}</td></tr>
+    <tr><td>occupati ora</td><td>${inflight.filter(([, n]) => n > 0).map(([k, n]) => esc(k) + ":" + n).join(", ") || "nessuno"}</td></tr>
+  </table>`;
+  $("queueBox").innerHTML = $("ovQueue").innerHTML +
+    `<div class="note">La coda è in SQLite (tabella <code>tasks</code>): un riavvio del processo non perde i task attivi.</div>`;
+
+  const rows = Object.entries(st.experts || {}).map(([name, e]) => `<tr>
+      <td><b>${esc(name)}</b>${e.protected ? ` <span class="warn">protetto</span>` : ""}</td>
+      <td>${flag(e.healthy, "servizio ok", "giù")}</td>
+      <td>${flag(e.installed, "installato", "no")}</td>
+      <td>${e.swap_managed ? flag(e.swap_loaded, "in RAM", "su richiesta") : flag(e.matches, "caricato", "non caricato")}</td>
+      <td class="mono">${esc((e.served_models || []).map((m) => m.split("/").pop()).join(", ") || "-")}</td>
+      <td>${esc(e.expected_model ? (e.expected_model || "").split("/").pop() : "-")}</td>
+      <td>${e.in_flight ?? 0}</td>
+      <td class="mono">${esc((e.last_error || "").slice(0, 90))}</td>
+    </tr>`).join("");
+  $("expertsTable").innerHTML = `<table><tr><th>esperto</th><th>servizio</th><th>modello a disco</th><th>pronto</th><th>serviti ora</th><th>atteso</th><th>in uso</th><th>ultimo errore</th></tr>${rows}</table>`;
+  $("expertsNote").innerHTML = `Nessun modello "fantasma": un task non parte se l'esperto non è servito.
+    <code>llama-embed.service</code> è protetto e non passa dalla coda.
+    Coder e General condividono lo stesso modello: i task generativi si serializzano (lock di host).`;
+}
+
+function renderSummary() {
+  const s = state.summary;
+  if (!s) return;
+  const lat = s.latency_ms || {};
+  $("hwKpi").innerHTML = `
+    <div><b>${mb((s.resources.snapshot || {}).ram_available_mb)}</b><small>RAM disponibile</small></div>
+    <div><b>${mb((s.resources.snapshot || {}).ram_used_mb)}</b><small>RAM usata</small></div>
+    <div><b>${(s.resources.snapshot || {}).cpu_percent ?? "n/d"}%</b><small>CPU</small></div>
+    <div><b>${(s.resources.snapshot || {}).temperature_c ?? "n/d"}</b><small>temperatura °C</small></div>
+    <div><b>${mb((s.resources.snapshot || {}).disk_free_mb)}</b><small>disco libero</small></div>
+    <div><b>${lat.avg != null ? ms(lat.avg) : "n/d"}</b><small>durata media task</small></div>
+    <div><b>${lat.p95 != null ? ms(lat.p95) : "n/d"}</b><small>durata p95</small></div>
+    <div><b>${s.tasks_finished_analyzed ?? 0}</b><small>task analizzati</small></div>`;
+  $("hwGaps").innerHTML = `<ul class="note">` + (s.not_measured || []).map((n) => `<li>${esc(n)}</li>`).join("") + `</ul>`;
+
+  const rows = Object.entries(s.per_expert || {}).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${v.completed}</td><td>${v.failed}</td><td>${ms(v.avg_ms)}</td><td>${v.tokens_per_s ?? "n/d"}</td><td>${v.completion_tokens ?? 0}</td></tr>`).join("");
+  const kindRows = Object.entries(s.per_kind || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.completed}</td><td>${v.failed}</td><td>${ms(v.avg_ms)}</td><td>${v.tokens_per_s ?? "n/d"}</td></tr>`).join("");
+  $("settingsRuntime").innerHTML = `
+    <table>
+      <tr><td>campionatore</td><td>${flag(s.collector.enabled, "attivo", "disattivato")} · ogni ${s.collector.interval_s}s · tick ${s.collector.ticks}</td></tr>
+      <tr><td>ultimi campioni scritti</td><td>${s.collector.samples_written}</td></tr>
+      <tr><td>righe consolidate da retention</td><td>${s.collector.rows_pruned}</td></tr>
+      <tr><td>ultimo errore di misura</td><td class="mono">${esc(s.collector.last_error || "nessuno")}</td></tr>
+      <tr><td>autenticazioni ultima ora</td><td>ok ${s.auth_last_hour.ok} · fallite ${s.auth_last_hour.failed}</td></tr>
+      <tr><td>durata per esperto</td><td><table><tr><th>esperto</th><th>ok</th><th>ko</th><th>media</th><th>token/s</th><th>token</th></tr>${rows}</table></td></tr>
+      <tr><td>durata per tipo</td><td><table><tr><th>kind</th><th>ok</th><th>ko</th><th>media</th><th>token/s</th></tr>${kindRows}</table></td></tr>
+    </table>`;
+
+  const counts = s.events || {};
+  $("notifyCounts").innerHTML = `<table><tr><th>evento</th><th>conteggio</th></tr>` +
+    Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("") + `</table>`;
+  const alarm = state.events.filter((e) => ["task_failed", "resource_warning", "expert_health_changed", "expert_model_mismatch", "task_completed_degraded", "task_interrupted"].includes(e.event_type)).slice(0, 25);
+  $("notifyList").innerHTML = `<table><tr><th>ora</th><th>evento</th><th>dettaglio</th></tr>` +
+    alarm.map((e) => `<tr><td class="mono">${hhmm(e.ts)}</td><td class="warn">${esc(e.event_type)}</td><td class="mono">${esc(JSON.stringify(e.data || {}).slice(0, 150))}</td></tr>`).join("") +
+    `</table><div class="note">Solo eventi live di questa sessione. Lo storico completo è nel pannello Log.</div>`;
+}
+
+/* ---------------- pannelli su richiesta ---------------- */
+async function loadTasks() {
+  const list = await api("/tasks?limit=25");
+  const rows = (list.tasks || []).map((t) => `<tr>
+    <td class="mono">${esc((t.id || "").slice(0, 8))}</td><td>${esc(t.kind)}</td><td>${esc(t.status)}</td>
+    <td>${esc(t.expert || "-")}</td><td class="mono">${esc((t.model_served || "-").split("/").pop())}</td>
+    <td>${esc((t.result || t.error || "").slice(0, 80))}</td>
+    <td>${["queued", "paused", "needs_review"].includes(t.status) ? `<button onclick="act('${esc(t.id)}','pause')">pausa</button>` : ""}
+        ${t.status === "paused" ? `<button onclick="act('${esc(t.id)}','resume')">riprendi</button>` : ""}
+        ${["queued", "paused", "needs_review"].includes(t.status) ? `<button onclick="act('${esc(t.id)}','cancel')">annulla</button>` : ""}</td>
+  </tr>`).join("");
+  $("tasksTable").innerHTML = `<table><tr><th>id</th><th>tipo</th><th>stato</th><th>esperto</th><th>modello</th><th>esito</th><th>azioni</th></tr>${rows}</table>
+    <div class="note">Le azioni usano solo <code>POST /tasks/{id}/pause|resume|cancel</code>. Nessuna shell, nessun accesso al filesystem.</div>`;
+  state.tasksMetric = await api("/metrics/tasks?limit=40");
+  if (state.tab === "tasks") renderChartsFromSummary();
+}
+
+async function act(id, action) {
+  const r = await api(`/tasks/${id}/${action}`, { method: "POST" });
+  if (r.__error) { setWsState("azione " + action + " rifiutata: " + r.__error, "bad"); return; }
+  refreshStatus();
+  loadTasks();
+}
+
+async function loadMemory() {
+  const stats = await api("/memory/stats");
+  const vm = (stats.vector_models || [])[0] || {};
+  const multi = (stats.sources || []).filter((s) => (s.versioni || 0) > 1);
+  $("memStats").innerHTML = `<table>
+    <tr><td>documenti</td><td>${stats.documents ?? 0}</td></tr>
+    <tr><td>chunk</td><td>${stats.chunks ?? 0}</td></tr>
+    <tr><td>vettori</td><td>${stats.vectors ?? 0}</td></tr>
+    <tr><td>dimensione vettori</td><td>${vm.dim ?? "n/d"}</td></tr>
+    <tr><td>modello embeddings</td><td class="mono">${esc(vm.model || "n/d")}</td></tr>
+    <tr><td>byte vettori</td><td>${((stats.vector_bytes || 0) / 1024).toFixed(0)} KB</td></tr>
+    <tr><td>fonti con più versioni</td><td>${multi.length ? `<span class="warn">${multi.length} (conflitto dichiarato)</span>` : "nessuna"}</td></tr>
+  </table>`;
+  const docs = await api("/memory/documents?limit=40");
+  $("memDocs").innerHTML = `<table><tr><th>source</th><th>versione</th><th>tipo</th><th>caratteri</th><th>stato</th></tr>` +
+    (docs.documents || []).map((d) => `<tr><td class="mono">${esc(d.source)}</td><td>${d.version}</td><td>${esc(d.kind)}</td><td>${d.chars}</td>
+      <td>${d.superseded_by ? `<span class="warn">supersata</span>` : `<span class="ok">attuale</span>`}</td></tr>`).join("") + `</table>`;
+}
+
+async function searchMemory() {
+  const q = $("memQuery").value.trim();
+  if (!q) return;
+  const r = await api(`/memory/search?query=${encodeURIComponent(q)}&limit=${$("memLimit").value}`, { method: "POST" });
+  if (r.__error) { $("memResults").innerHTML = `<div class="bad">${esc(r.__error)}</div>`; return; }
+  const notes = (r.notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+  const conflicts = (r.conflicts || []).map((c) => `<li class="warn">${esc(c.source)}: versioni ${esc((c.versions || []).join(", "))} — ${esc(c.nota || "")}</li>`).join("");
+  $("memResults").innerHTML = `<div class="note">modalità reale usata: <b>${esc(r.mode || "?")}</b> · risultati ${(r.results || []).length}</div>
+    ${notes ? `<ul class="note">${notes}</ul>` : ""}
+    ${conflicts ? `<ul class="note">${conflicts}</ul>` : ""}
+    <table><tr><th>#</th><th>fuse</th><th>fonte</th><th>contenuto</th></tr>` +
+    (r.results || []).map((res) => `<tr><td>${res.rank}</td>
+      <td>${(res.score_fused ?? 0).toFixed(4)}<div class="note">bm25 ${res.score_fts_bm25 ?? "-"}<br>coseno ${(res.score_cosine ?? 0).toFixed(3)}</div></td>
+      <td class="mono">${esc(res.source)} v${res.doc_version}<div class="note">chunk ${res.ordinal}</div></td>
+      <td><div class="mono">${esc(res.heading || "")}</div><div>${esc((res.text || "").slice(0, 300))}</div></td></tr>`).join("") +
+    `</table>`;
+}
+
+async function loadLog() {
+  const type = encodeURIComponent($("logType").value || "");
+  const limit = $("logLimit").value;
+  const r = await api(`/events?limit=${limit}${type ? "&event_type=" + type : ""}`);
+  $("logTable").innerHTML = `<table><tr><th>ora</th><th>evento</th><th>task</th><th>dettaglio</th></tr>` +
+    (r.events || []).map((e) => `<tr><td class="mono">${hhmm(e.ts)}</td><td>${esc(e.type)}</td>
+      <td class="mono">${esc((e.task_id || "-").slice(0, 8))}</td><td class="mono">${esc(JSON.stringify(e.data || {}).slice(0, 220))}</td></tr>`).join("") + `</table>`;
+}
+
+async function loadBench() {
+  const r = await api("/metrics/benchmarks");
+  const runs = r.runs || [];
+  $("benchTable").innerHTML = runs.map((run) => `<h2 style="font-size:12px">${esc(run.started_at || run.file)} · trials ${run.trials} · max_tokens ${run.max_tokens}</h2>
+    <table><tr><th>modello</th><th>durata</th><th>swap ms</th><th>TTFT medio</th><th>tok/s</th><th>richieste</th><th>errori</th></tr>` +
+    (run.models_results || []).map((m) => `<tr><td class="mono">${esc(m.model_id)}</td><td>${m.elapsed_s ?? "n/d"} s</td><td>${m.swap_total_ms ?? "n/d"}</td>
+      <td>${m.ttft_avg_s ?? "n/d"} s</td><td>${m.gen_tok_s ?? "n/d"}</td><td>${m.requests ?? "n/d"}</td><td class="${m.errors ? "bad" : "ok"}">${m.errors ?? "n/d"}</td></tr>`).join("") +
+    `</table><div class="note">llama-embed prima/dopo: ${esc(run.llama_embed_before)} / ${esc(run.llama_embed_after)}</div>`).join("") +
+    `<div class="note">Il TTFT qui è misurato dallo script di benchmark (risposta in streaming). Nei task live non è misurato: il Core non fa streaming.</div>`;
+  const flat = [];
+  runs.forEach((run) => (run.models_results || []).forEach((m) => flat.push({ label: (m.model_id || "?") + " " + (run.started_at || "").slice(11, 16), tok: m.gen_tok_s })));
+  chart("cBench", { type: "bar", data: { labels: flat.map((f) => f.label), datasets: [{ label: "tok/s misurati", data: flat.map((f) => f.tok), backgroundColor: "rgba(63,155,255,.5)", borderColor: "#3f9bff", borderWidth: 1 }] }, options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: axis, y: axis } } });
+}
+
+async function loadBackup() {
+  const r = await api("/metrics/backups");
+  $("backupTable").innerHTML = `<div class="note">cartella: <code>${esc(r.directory)}</code></div>
+    <table><tr><th>file</th><th>tipo</th><th>dimensione</th><th>modificato</th></tr>` +
+    (r.files || []).map((f) => `<tr><td class="mono">${esc(f.name)}</td><td>${esc(f.kind)}</td><td>${f.size_kb} KB</td><td class="mono">${new Date(f.modified_at * 1000).toLocaleString("it-IT")}</td></tr>`).join("") +
+    `</table><div class="note">${esc(r.note || "")}</div>`;
+}
+
+async function loadSettings() {
+  const r = await api("/settings");
+  if (r.__error) return;
+  state.settings = r;
+  const core = r.core || {}, th = r.thresholds || {}, dash = r.dashboard || {};
+  $("settingsCore").innerHTML = `<table>
+    <tr><td>versione Core</td><td>${esc(core.version)}</td></tr>
+    <tr><td>uptime</td><td>${Math.round(core.uptime_s || 0)} s</td></tr>
+    <tr><td>host:porta</td><td class="mono">${esc(core.host)}:${core.port}</td></tr>
+    <tr><td>auth</td><td>${flag(core.auth_enabled, "attiva (X-API-Key)", "disattivata")}</td></tr>
+    <tr><td>sessioni JWT</td><td>${flag(core.jwt, "attive (Bearer, ttl " + (core.jwt_ttl_s || 0) + " s)", "non attive (solo API key)")} · sessioni revocate: ${core.jwt_revoked_sessions ?? 0}</td></tr>
+    <tr><td>trasporto</td><td>${flag(core.transport_encryption, (core.transport_scheme || "http").toUpperCase() + " / " + (core.websocket_scheme || "ws"), "in chiaro (http / ws)")}${core.tls_self_signed ? " · certificato autoprodotto (trust manuale)" : ""}</td></tr>
+    <tr><td>workers coda</td><td>${core.worker_count}</td></tr>
+    <tr><td>max_attempts</td><td>${core.max_attempts}</td></tr>
+    <tr><td>soglia RAM minima</td><td>${th.min_free_ram_mb} MB</td></tr>
+    <tr><td>RAM usata max</td><td>${th.max_used_ram_percent}%</td></tr>
+    <tr><td>disco minimo</td><td>${th.min_free_disk_mb} MB</td></tr>
+    <tr><td>imagini max</td><td>${core.image_max_mb} MB · cartelle extra: ${esc(JSON.stringify(core.image_allowed_dirs || []))}</td></tr>
+  </table>`;
+  $("settingsExperts").innerHTML = `<table><tr><th>esperto</th><th>ruolo</th><th>base_url</th><th>modello atteso</th><th>modalità</th><th>concorrenza</th><th>protetto</th></tr>` +
+    (r.experts || []).map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.role)}</td><td class="mono">${esc(e.base_url)}</td>
+      <td class="mono">${esc((e.model_id || "-").split("/").pop())}</td><td>${esc((e.modalities || []).join(","))}</td>
+      <td>${e.max_concurrency}</td><td>${e.protected ? `<span class="warn">sì</span>` : "no"}</td></tr>`).join("") + `</table>`;
+  $("settingsDash").innerHTML = `<table>
+    <tr><td>dashboard</td><td>${flag(dash.enabled, "servita dal Core", "spenta")}</td></tr>
+    <tr><td>Chart.js</td><td class="mono">${esc(dash.chartjs_bytes || "?")} byte serviti localmente (nessuna CDN)</td></tr>
+    <tr><td>metriche</td><td>${flag(dash.metrics_enabled, "attive", "spente")} · intervallo ${dash.metrics_interval_s}s · retention ${(dash.metrics_retention_s / 3600).toFixed(0)} h</td></tr>
+    <tr><td>WebSocket</td><td>auth timeout ${dash.ws_auth_timeout_s}s · heartbeat ${dash.ws_heartbeat_s}s · max ${dash.max_clients} client · coda ${dash.max_queue} frame</td></tr>
+    <tr><td>hub</td><td>client ${dash.hub ? dash.hub.clients : 0} · frame inviati ${dash.hub ? dash.hub.frames_sent : 0} · frame scartati ${dash.hub ? dash.hub.dropped_frames : 0}</td></tr>
+    <tr><td>opzione implementata</td><td>B: dashboard dentro il processo Core (niente Django). Deviazione dichiarata in STATO.md.</td></tr>
+  </table>`;
+}
+
+/* ---------------- orchestrazione ---------------- */
+const panels = {
+  overview: async () => { await Promise.all([loadTasksSoft()]); },
+  hardware: async () => { },
+  experts: async () => { },
+  queue: async () => { },
+  tasks: async () => { await loadTasks(); },
+  memory: async () => { await loadMemory(); },
+  log: async () => { await loadLog(); },
+  bench: async () => { await loadBench(); },
+  backup: async () => { await loadBackup(); },
+  settings: async () => { await loadSettings(); },
+  notify: async () => { }
+};
+async function loadTasksSoft() { if (!$("tasksTable").innerHTML) await loadTasks(); }
+
+function renderAll() {
+  renderKpi(); renderStatus(); renderSummary(); renderFeed();
+  if (state.tab === "overview") { renderOverviewChart(); renderChartsFromSummary(); }
+  if (state.tab === "hardware") renderHardwareCharts();
+}
+
+async function refreshStatus() {
+  const st = await api("/status");
+  if (!st.__error) { state.status = st; }
+  const sum = await api("/metrics/summary");
+  if (!sum.__error) state.summary = sum;
+  renderAll();
+}
+
+async function loadSeries() {
+  const r = await api(`/metrics/series?window=1800`);
+  if (r.__error) return;
+  state.series = r;
+  if (r.points && r.points.length) {
+    state.resources = r.points.slice(-state.maxPoints);
+    if (!state.summary) { /* le serie da DB non contengono il guard: arriva da /metrics/summary */ }
+  }
+}
+
+async function fullRefresh() {
+  await refreshStatus();
+  await loadSeries();
+  await loadSettings();
+  renderAll();
+  if (state.tab === "hardware") renderHardwareCharts();
+  await (panels[state.tab] || (() => Promise.resolve()))();
+}
+
+$("tabs").addEventListener("click", async (ev) => {
+  const tab = ev.target.dataset.tab;
+  if (!tab) return;
+  state.tab = tab;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll("main section").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
+  await (panels[tab] || (() => Promise.resolve()))();
+  if (tab === "overview") { renderOverviewChart(); renderChartsFromSummary(); }
+  if (tab === "hardware") renderHardwareCharts();
+});
+$("btnConnect").addEventListener("click", connect);
+$("btnRefresh").addEventListener("click", fullRefresh);
+$("btnSearch").addEventListener("click", searchMemory);
+$("btnLog").addEventListener("click", loadLog);
+$("btnLogin").addEventListener("click", login);
+$("btnLogout").addEventListener("click", logout);
+renderSession();
+setInterval(renderSession, 5000);
+
+(async function init() {
+  $("logType").innerHTML = `<option value="">tutti gli eventi</option>` +
+    ["task_created", "task_queued", "task_started", "task_completed", "task_completed_degraded", "task_failed", "task_paused", "task_cancelled", "task_interrupted", "task_recovered", "task_waiting_capacity", "expert_loaded", "expert_unloaded", "expert_health_changed", "expert_model_mismatch", "resource_warning", "recovery_started", "recovery_completed", "rollback", "memory_update", "memory_document_superseded"].map((t) => `<option>${t}</option>`).join("");
+  renderSession();
+  setWsState("accedi con la API key per iniziare", "warn");
+})();
+</script>
+</body>
+</html>

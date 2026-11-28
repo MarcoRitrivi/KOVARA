@@ -1,0 +1,12 @@
+[Unit]
+Description=KOVARA FLUX.2 image shim (one-shot sd-cli, porta 8084)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/jetson/ai/flux_shim.py
+Restart=on-failure
+RestartSec=10
+WorkingDirectory=/home/jetson/ai
+
+[Install]
+WantedBy=default.target

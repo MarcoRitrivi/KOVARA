@@ -1,0 +1,25 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# dati operativi (database, log, chiavi): mai in git
+data/
+*.db
+*.db-wal
+*.db-shm
+api_keys.json
+
+# backup locali
+.restore-*/
+
+# eventuali configurazioni locali con segreti
+config/.env.local
+.env
+
+# cartella di lavoro del coordinatore Pi (todo, non documentazione)
+.pi/
+
+# appunti transitori locali: il contenuto versionato sta in docs/CHANGELOG.md e docs/
+tmp-docs/

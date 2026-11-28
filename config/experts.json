@@ -1,0 +1,126 @@
+{
+  "general": {
+    "label": "KOVARA General (MiniCPM5-2B)",
+    "base_url": "http://192.168.1.24:8080",
+    "model_id": "MiniCPM5-2B-Q4_K_M.gguf",
+    "role": "completion",
+    "capabilities": [
+      "ragionamento",
+      "sintesi",
+      "fallback"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 120,
+    "notes": "Decisione operatore 2026-11-24: General = MiniCPM5-2B, lo stesso modello del Coder (profilo llama-swap 'coder-minicpm5-2b', ora preload). Motivo misurato: tool calling nativo 5 prove su 5 e content pieno (LFM2.5: 1 su 5, risposta esaurita in reasoning_content) + 4,48 GB liberi sulla Jetson invece di 1,73. Con code e general sullo stesso modello non c'e' swap tra i due esperti. LFM2.5-8B-A1B resta dichiarato in config/jetson/swap.yaml (ttl 600, non preload) come ritorno possibile: ctx 32768, 23,5 tok/s, qualita' di sintesi maggiore. Benchmark: docs/BENCHMARK.md."
+  },
+  "coder": {
+    "label": "KOVARA Coder (MiniCPM5-2B)",
+    "base_url": "http://192.168.1.24:8080",
+    "model_id": "MiniCPM5-2B-Q4_K_M.gguf",
+    "role": "completion",
+    "capabilities": [
+      "codice",
+      "debug",
+      "review"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 180,
+    "notes": "Scaricato il 2026-11-24 in /home/jetson/ai/models/minicpm5-2b/ (1,56 GB, apache-2.0, sha256 ec2d5801...). Servito da llama-swap con id 'coder-minicpm5-2b'. Dal 2026-11-24 e' anche il modello di General (decisione operatore): preload, contesto 8192. Benchmark §21 2026-11-24: tool_calls OpenAI nativi + esecuzione reale verificata in 5 prove su 5; 18,6 tok/s; TTFT min 0,08 s; swap 4,4 s caldo / 36,4 s freddo; 4,48 GB liberi quando caricato. Vedi docs/BENCHMARK.md."
+  },
+  "vision": {
+    "label": "KOVARA Vision (MiniCPM-V-4.7-1B)",
+    "base_url": "http://192.168.1.24:8080",
+    "model_id": "MiniCPM-V-4_7-1B-Q4_K_M.gguf",
+    "role": "completion",
+    "capabilities": [
+      "immagini",
+      "descrizione"
+    ],
+    "modalities": [
+      "text",
+      "image"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 240,
+    "notes": "Fase 3: GGUF in /home/jetson/ai/models/minicpm-v-4.7-1b/ (672 MB + mmproj f16 901 MB, sha256 verificato). Profilo llama-swap 'vision-minicpm-v47' con --mmproj e --image-max-tokens 1024. Prova reale 2026-11-24 su data/testimg/forme.png: 4/4 attese, 4,34 s, ~1,8 GB occupati, caricato via llama-server temporaneo. Senza --image-max-tokens: 2/4 attese (sotto-campionamento). Caricandolo via llama-swap viene scaricato il preload general-lfm25."
+  },
+  "ocr": {
+    "label": "KOVARA OCR (MiniCPM-OCR-1.0)",
+    "base_url": "http://192.168.1.24:8080",
+    "model_id": "MiniCPM-OCR-1_0-Q4_K_M.gguf",
+    "role": "completion",
+    "capabilities": [
+      "ocr",
+      "documenti",
+      "tabelle"
+    ],
+    "modalities": [
+      "text",
+      "image"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 240,
+    "notes": "Fase 3: GGUF in /home/jetson/ai/models/minicpm-ocr-1.0/ (529 MB + mmproj f16 901 MB, sha256 verificato). Profilo llama-swap 'ocr-minicpm10' con --mmproj. Prova reale 2026-11-24 su data/testimg/testo.png: 2/2 attese ('KOVARA 42' trascritto esattamente), 2,59 s, ~1,56 GB occupati. 291 prompt token per immagine: il modello usa risoluzione fissa."
+  },
+  "webreader": {
+    "label": "KOVARA Web Reader (MiniCPM-V-4.7-1B)",
+    "base_url": "http://192.168.1.24:8080",
+    "model_id": "MiniCPM-V-4_7-1B-Q4_K_M.gguf",
+    "role": "completion",
+    "capabilities": [
+      "screenshot pagine web",
+      "testi UI",
+      "tabelle",
+      "struttura sezione"
+    ],
+    "modalities": [
+      "text",
+      "image"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 240,
+    "notes": "Esperto dichiarato il 2026-11-27 per leggere gli screenshot delle pagine web generate dal nodo Pi (2026-11-27). Modello: lo stesso del Vision (profilo llama-swap 'vision-minicpm-v47'): due esperti, un modello -> llama-swap non scambia nulla tra i due. Scelta motivata dai numeri su 20 screenshot reali di KOVARA-site (batteria in /home/marco/test/webread, verifica: scripts/valuta.py + scripts/rivaluta.py): MiniCPM-V-4.7 27/34 valori centrati (79,4%), 14/20 casi completi, 6,95 s/caso, content sempre popolato. CANDIDATO SCARTATO PERCHE' FUORI MISURA: Qwen3.5-4B (Q4_K_M 2.740.937.888 byte + mmproj-BF16 675.569.344 byte, sha256 302b92d565080b9cc0281186979ae75a7429ec23d14f6f7607a035539b21f3a6) legge meglio di tutti - 34/34 (100%) includendo reasoning_content - ma (a) consegna la risposta in reasoning_content e lascia content vuoto con budget sotto ~800 token (finish_reason=length, 400 token, content=''), (b) 20-45 s per risposta, (c) RAM residente misurata 4,7-5,3 GB: llama-swap.service e' stato ucciso dall'OOM killer 2 prove su 2 con MemoryMax=6000M e il nodo sceso a 227 MB disponibili. Il profilo di verifica qwen35-4b-web resta dichiarato in config/jetson/swap.yaml come sede di misura, non come esperto KOVARA. Limite dichiarato: con screenshot molto densi (1280x1666) questo modello perde le etichette piccole (misurato: 'CONTINUA' e 'ATTIVO' non letti, ne' tagliando la pagina in fasce da 600 px: 3/8)."
+  },
+  "memory": {
+    "label": "KOVARA Memory (Nomic embeddings)",
+    "base_url": "http://192.168.1.24:8081",
+    "model_id": null,
+    "role": "embeddings",
+    "capabilities": [
+      "embedding"
+    ],
+    "installed": true,
+    "protected": true,
+    "max_concurrency": 2,
+    "timeout_s": 60,
+    "notes": "SERVIZIO PROTETTO: porta 8081, nomic-embed-text-v1.5.Q4_K_M. Non arrestare, non sostituire, non cambiare porta."
+  },
+  "image": {
+    "label": "KOVARA Image (FLUX.2 klein 4B Q4_0, shim one-shot sd-cli)",
+    "base_url": "http://192.168.1.24:8084",
+    "model_id": "sd-cpp-local",
+    "role": "image",
+    "capabilities": [
+      "generazione immagini",
+      "text-to-image"
+    ],
+    "modalities": [
+      "text"
+    ],
+    "installed": true,
+    "protected": false,
+    "max_concurrency": 1,
+    "timeout_s": 900,
+    "notes": "Flux.2 klein 4B Q4_0 (leejet) + Qwen3-4B Q2_K + FLUX.2 VAE BFL. Servizio: kovara-flux-shim.service (unita' systemd USER su jetson, porta 8084) che lancia sd-cli come processo nuovo per ogni task (scripts/jetson_flux_shim.py): sd-server residente con FLUX tratteneva 4,1-5,3 GB e alla 3a generazione consecutiva falliva con 'RAM graph capacity exceeded' (misurato 2026-11-28). Policy RAM applicata: preload LLM rimosso da swap.yaml + ttl 300; lo shim scarica gli agenti llama-swap prima di generare se MemAvailable < 4000 MB (llama-embed non viene toccato). Costo misurato LLM a freddo: 4,76 s (a caldo 0,36-2,5 s). Tempi misuri FLUX 512x512: 4 passi/cfg 1.0 = 71-75 s; 20 passi/cfg 6.0 = 180 s. SD1.5 resta attivo su 8083 (jetson-sd-server.service) come fallback: backup config in experts.json.bak-flux-2026-11-28. Rollback: ripristinare il backup e sudo systemctl restart kovara-core.service."
+  }
+}

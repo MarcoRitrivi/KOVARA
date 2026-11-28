@@ -1,0 +1,50 @@
+[Unit]
+Description=KOVARA Core (orchestratore multi-modello)
+Documentation=file:///home/marco/KOVARA/docs/OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=marco
+WorkingDirectory=/home/marco/KOVARA
+# Decisione operatore 2026-11-25 (criterio 12): HTTPS/WSS con certificato autoprodotto per la
+# LAN privata 192.168.1.0/24 + sessioni JWT per la dashboard. Il certificato sta in data/tls/
+# (chiave 0600), generato con scripts/make_tls_cert.py; scripts/core_launcher.py costruisce il
+# comando di uvicorn da queste variabili, cosi' HTTP e HTTPS restano la stessa unita'.
+# Le API key restano il metodo dei client macchina (estensione Pi, script); il browser usa
+# POST /auth/login -> Bearer. Limiti dichiarati: certificato self-signed (trust manuale),
+# revoche JWT solo in memoria (un riavvio le perde).
+Environment=KOVARA_HOST=0.0.0.0
+Environment=KOVARA_PORT=8082
+Environment=KOVARA_TLS_ENABLED=1
+Environment=KOVARA_JWT_ENABLED=1
+ExecStart=/home/marco/KOVARA/.venv/bin/python /home/marco/KOVARA/scripts/core_launcher.py --exec
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# Guardie: il Raspberry ha 905 MiB di RAM complessivi.
+MemoryMax=700M
+TasksMax=128
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/marco/KOVARA/data
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+
+# NOTA: modello versionato. Installazione (require sudo su questo host):
+#   sudo cp /home/marco/KOVARA/systemd/kovara-core.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now kovara-core.service
+# Oppure tutto insieme (la password arriva da stdin e non viene scritta da nessuna parte):
+#   printf '%s\n' "$PASSWORD" | sudo -S -p '' bash scripts/install_systemd.sh
+# Nessun legame con i servizi Jetson: llama-embed.service (Nomic, 8081) non deve
+# mai risultare bloccato o ritardato da questa unità.

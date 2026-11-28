@@ -1,0 +1,35 @@
+# Unità systemd per llama-swap sulla Jetson (node expert di KOVARA).
+# Deploy su /etc/systemd/system/llama-swap.service (require sudo sulla Jetson).
+#
+# Rollback completo:
+#   sudo systemctl disable --now llama-swap.service
+#   sudo systemctl start lfm25.service
+# (lfm25.service non viene rimosso ne' modificato: esiste ancora.)
+
+[Unit]
+Description=llama-swap - KOVARA expert model manager (Jetson)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=jetson
+WorkingDirectory=/home/jetson/ai/llama-swap
+ExecStart=/home/jetson/ai/llama-swap/llama-swap -config /home/jetson/ai/llama-swap/swap.yaml -listen 0.0.0.0:8080
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+KillSignal=SIGINT
+
+# Guardie di memoria: llama-swap e i suoi llama-server vivono nello stesso cgroup.
+# Limite sotto la RAM totale (7,4 GiB) per non poter mai far OOM-killare
+# llama-embed.service (Nomic) o il sistema.
+MemoryMax=6000M
+LimitMEMLOCK=infinity
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
