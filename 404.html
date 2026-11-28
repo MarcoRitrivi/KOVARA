@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>404 — KOVARA | Un core, tante menti</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="canonical" href="https://marcoritrivi.github.io/KOVARA/">
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<style>
+  .errbox{max-width:44rem;margin:3rem auto;padding:0 1.2rem;font:16px/1.6 system-ui,sans-serif;color:inherit}
+  .errbox h1{font-size:1.5rem;margin:0 0 .4rem}
+  .errbox .sub{opacity:.75;margin:0 0 1.6rem}
+  .errbox ul{list-style:none;padding:0;margin:1rem 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.35rem}
+  .errbox a{text-decoration:underline}
+  .errbox .fix{margin-top:1.4rem;padding:.8rem 1rem;border:1px solid currentColor;border-radius:.4rem}
+</style>
+</head>
+<body>
+<main class="errbox">
+  <h1>Pagina non trovata <span lang="en">/ Page not found</span></h1>
+  <p class="sub">
+    Questo percorso non esiste sul sito KOVARA. <span lang="en">This path does not exist on the KOVARA site.</span>
+  </p>
+
+  <p><a href="index.html">Torna alla home</a> · <a href="https://github.com/MarcoRitrivi/KOVARA">Repo su GitHub</a></p>
+
+  <h2>Documentazione pubblicata <span lang="en">/ Published documentation</span></h2>
+  <ul>
+    <li><a href="docs/STATUS.md">STATUS.md</a></li>
+    <li><a href="docs/ARCHITECTURE.md">ARCHITECTURE.md</a></li>
+    <li><a href="docs/MODELS.md">MODELS.md</a></li>
+    <li><a href="docs/MEASURED.md">MEASURED.md</a></li>
+    <li><a href="docs/BENCHMARK.md">BENCHMARK.md</a></li>
+    <li><a href="docs/TESTS.md">TESTS.md</a></li>
+    <li><a href="docs/CHANGELOG.md">CHANGELOG.md</a></li>
+    <li><a href="docs/INSTALLATION.md">INSTALLATION.md</a></li>
+    <li><a href="docs/INSTALLATION_PLAN.md">INSTALLATION_PLAN.md</a></li>
+    <li><a href="docs/FLUX_IMAGE.md">FLUX_IMAGE.md</a></li>
+    <li><a href="docs/ROLLBACK.md">ROLLBACK.md</a></li>
+    <li><a href="docs/PUBLISHING.md">PUBLISHING.md</a></li>
+  </ul>
+
+  <div class="fix" id="fix" hidden>
+    <p id="fixtext"></p>
+  </div>
+</main>
+<script>
+  // Molti link sbagliati in circolazione puntano a file che esistono nel branch main
+  // (README, docs non pubblicate, assets): qui offriamo l'indirizzo giusto invece di
+  // rimandare tutti alla home, che nasconderebbe il problema.
+  (function () {
+    var p = location.pathname.replace(/^\/KOVARA\/?/, "").replace(/^\/+/, "");
+    if (!p) return;
+    var box = document.getElementById("fix");
+    var txt = document.getElementById("fixtext");
+    var gh = "https://github.com/MarcoRitrivi/KOVARA/blob/main/" + p;
+    var pages = "https://marcoritrivi.github.io/KOVARA/" + p;
+    txt.innerHTML =
+      'Il percorso <code>/' + p + '</code> potrebbe stare nel branch <code>main</code>: ' +
+      '<a href="' + gh + '">provalo su GitHub</a> · <a href="' + pages + '">riprova qui</a>';
+    box.hidden = false;
+  })();
+</script>
+</body>
+</html>
