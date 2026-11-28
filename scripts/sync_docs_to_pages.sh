@@ -32,23 +32,27 @@ trap cleanup EXIT
 
 cd "$REPO_DIR"
 if [ "$(git status --porcelain | wc -l)" -ne 0 ]; then
-  echo "ERRORE: working tree di main sporco; prima committa o ripulisci." >&2
-  exit 1
+  if [ "$MODE" = "--check" ]; then
+    echo "NOTA: working tree di main sporco: il confronto usa i file gia' committati su main?"
+    echo "      NO - legge i file attuali nella cartella. Nessun commit viene fatto in --check."
+  else
+    echo "ERRORE: working tree di main sporco; prima committa o ripulisci." >&2
+    exit 1
+  fi
 fi
 
 git worktree add -q "$WT" "$BRANCH_PAGES"
 
-sha() { sha256sum | cut -c1-12; }
-
+sha_of() { sha256sum "$1" | cut -c1-12; }   # hash del CONTENUTO, non dell'uscita di sha256sum
 echo "=== confronto main -> $BRANCH_PAGES ==="
 drift=0
 for f in "${DOC_PUBLIC[@]}"; do
   if [ ! -f "docs/$f" ]; then
     echo "  MANCANTE su main   docs/$f"; drift=$((drift+1)); continue
   fi
-  a=$(sha256sum "docs/$f" | sha)
+  a=$(sha_of "docs/$f")
   if [ -f "$WT/docs/$f" ]; then
-    b=$(sha256sum "$WT/docs/$f" | sha)
+    b=$(sha_of "$WT/docs/$f")
   else
     b="inesistente"
   fi
@@ -97,7 +101,7 @@ fi
 
 for f in "${DOC_PUBLIC[@]}"; do
   [ -f "docs/$f" ] || continue
-  a=$(sha256sum "docs/$f" | sha); b=""; [ -f "$WT/docs/$f" ] && b=$(sha256sum "$WT/docs/$f" | sha)
+  a=$(sha_of "docs/$f"); b=""; [ -f "$WT/docs/$f" ] && b=$(sha_of "$WT/docs/$f")
   [ "$a" = "$b" ] && continue
   cp "docs/$f" "$WT/docs/$f"
   echo "copiato  docs/$f ($(wc -c <"docs/$f") b)"
