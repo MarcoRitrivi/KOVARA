@@ -356,3 +356,8 @@ The README is regenerated from the site, not edited by hand:
 python3 scripts/make_readme_from_site.py --out README.md --pytest-count 146
 ```
 
+## License
+
+MIT, see [LICENSE](LICENSE). The same text is published with the site on the
+`gh-pages` branch.
+
