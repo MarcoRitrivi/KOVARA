@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOVARA — Un core, tante menti | One core, many minds</title>
+<meta name="description" content="KOVARA: orchestratore di esperti LLM locali. Un Core FastAPI su Raspberry Pi da 949 MB + una Jetson Orin Nano con llama-swap, Nomic embeddings, FLUX.2 e stable-diffusion.cpp. Zero cloud, LAN privata, numeri misurati.">
+<meta property="og:title" content="KOVARA — Un core, tante menti / One core, many minds">
+<meta property="og:description" content="Orchestratore di esperti LLM locali su Raspberry Pi + Jetson Orin Nano. Zero cloud, tutto misurato.">
+<meta property="og:image" content="assets/img/og-cover.jpg">
+<meta property="og:image:width" content="768">
+<meta property="og:image:height" content="448">
+<meta property="og:image:alt" content="KOVARA: una strada di luce nella notte, un fascio che si divide">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="KOVARA — Un core, tante menti / One core, many minds">
+<meta name="twitter:description" content="Orchestratore di esperti LLM locali su Raspberry Pi + Jetson Orin Nano. Zero cloud, tutto misurato.">
+<meta name="twitter:image" content="assets/img/og-cover.jpg">
+<meta name="theme-color" content="#07090d">
+<link rel="alternate" hreflang="it" href="?lang=it">
+<link rel="alternate" hreflang="en" href="?lang=en">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+</head>
+<body class="lang-it">
+<script>
+/* Lingua prima del paint: chi ha salvato EN non vede un lampo di italiano nei blocchi
+   che dipendono dalla classe (diagramma, evidenziazione IT/EN del pulsante). */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("kovara-lang"); } catch (e) { saved = null; }
+  var q = new URLSearchParams(window.location.search).get("lang");
+  if (q === "en" || q === "it") saved = q;
+  if (saved === "en") {
+    document.body.classList.remove("lang-it");
+    document.body.classList.add("lang-en");
+    document.documentElement.lang = "en";
+  }
+})();
+</script>
+
+<a class="skip" href="#main" data-it="Salta al contenuto" data-en="Skip to content">Salta al contenuto</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <span class="brand-name">KOVARA</span>
+    <span class="brand-sub mono">v1.0.0 · LAN-only</span>
+  </div>
+  <nav class="nav">
+    <a href="#clips" data-it="Clip" data-en="Clips">Clip</a>
+    <a href="#in-breve" data-it="In breve" data-en="In brief">In breve</a>
+    <a href="#architettura" data-it="Architettura" data-en="Architecture">Architettura</a>
+    <a href="#coordinatore" data-it="Pi Agent" data-en="Pi Agent">Pi Agent</a>
+    <a href="#esperti" data-it="Esperti" data-en="Experts">Esperti</a>
+    <a href="#con-kovara" data-it="Con/senza" data-en="With/without">Con/senza</a>
+    <a href="#numeri" data-it="Numeri" data-en="Numbers">Numeri</a>
+    <a href="#limiti" data-it="Limiti" data-en="Limits">Limiti</a>
+    <a href="#replica" data-it="Replicare" data-en="Reproduce">Replicare</a>
+  </nav>
+  <button id="langToggle" class="lang-toggle" aria-label="cambia lingua / switch language">
+    <span class="lt-it">IT</span><span class="lt-sep">/</span><span class="lt-en">EN</span>
+  </button>
+</header>
+
+<main id="main">
+
+<!-- ================================================== HERO -->
+<section class="hero">
+  <div class="hero-bg" aria-hidden="true">
+    <img src="assets/img/hero-trail.jpg" alt="" width="768" height="448">
+    <div class="beam"></div>
+    <div class="grain"></div>
+  </div>
+  <div class="hero-inner">
+    <p class="kicker mono">
+      <span data-it="GMKtec EVO-X2 Pro 64 GB &nbsp;·&nbsp; Raspberry Pi 949 MB &nbsp;·&nbsp; Jetson Orin Nano 8 GB &nbsp;·&nbsp; LAN privata &nbsp;·&nbsp; zero cloud"
+            data-en="GMKtec EVO-X2 Pro 64 GB &nbsp;·&nbsp; Raspberry Pi 949 MB &nbsp;·&nbsp; Jetson Orin Nano 8 GB &nbsp;·&nbsp; private LAN &nbsp;·&nbsp; zero cloud">GMKtec EVO-X2 Pro 64 GB &nbsp;·&nbsp; Raspberry Pi 949 MB &nbsp;·&nbsp; Jetson Orin Nano 8 GB &nbsp;·&nbsp; LAN privata &nbsp;·&nbsp; zero cloud</span>
+    </p>
+    <h1 class="title">
+      <span data-it="Un core.<br>Tante menti." data-en="One core.<br>Many minds."></span>
+    </h1>
+    <p class="lede">
+      <span data-it="KOVARA è un orchestratore. Un solo processo FastAPI su un Raspberry Pi da 949&nbsp;MB smista i task a esperti LLM locali serviti da llama-swap su una Jetson Orin&nbsp;Nano: testo, codice, visione, OCR, embeddings, generazione di immagini. Sopra di lui c'è un agente (Pi Agent) il cui modello gira su un mini-PC della stessa LAN. Nessuna API di cloud, nessuna chiave di provider, nessun dato che esce di casa."
+            data-en="KOVARA is an orchestrator. A single FastAPI process on a 949&nbsp;MB Raspberry Pi routes tasks to local LLM experts served by llama-swap on a Jetson Orin&nbsp;Nano: text, code, vision, OCR, embeddings, image generation. Above it sits an agent (Pi Agent) whose model runs on a mini-PC on the same LAN. No cloud API, no provider key, no data leaving the house.">KOVARA è un orchestratore. Un solo processo FastAPI su un Raspberry Pi da 949&nbsp;MB smista i task a esperti LLM locali serviti da llama-swap su una Jetson Orin&nbsp;Nano: testo, codice, visione, OCR, embeddings, generazione di immagini. Sopra di lui c'è un agente (Pi Agent) il cui modello gira su un mini-PC della stessa LAN. Nessuna API di cloud, nessuna chiave di provider, nessun dato che esce di casa.</span>
+    </p>
+    <p class="lede small">
+      <span data-it="Tutto quello che leggi qui è misurato su quattro macchine reali — inclusi i limiti, dichiarati per nome."
+            data-en="Everything you read here is measured on four real machines — including the limits, named one by one.">Tutto quello che leggi qui è misurato su quattro macchine reali — inclusi i limiti, dichiarati per nome.</span>
+    </p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#architettura" data-it="Vedi l'architettura" data-en="See the architecture">Vedi l'architettura</a>
+      <a class="btn" href="#numeri" data-it="Numeri misurati" data-en="Measured numbers">Numeri misurati</a>
+      <a class="btn" href="#clips" data-it="Le clip generate" data-en="The generated clips">Le clip generate</a>
+    </div>
+    <ul class="badges mono">
+      <li>FastAPI · SQLite WAL · asyncio</li>
+      <li>Pi Agent + Strata</li>
+      <li>llama.cpp · llama-swap v275</li>
+      <li>137 pytest</li>
+      <li>HTTPS/WSS + JWT</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================== IN BREVE -->
+<section id="in-breve" class="band">
+  <div class="band-head">
+    <h2 data-it="In breve" data-en="In brief">In breve</h2>
+    <p data-it="Quattro righe, ognuna con un comando di verifica in <a href='docs/MEASURED.md'>docs/MEASURED.md</a>."
+       data-en="Four lines, each with a verification command in <a href='docs/MEASURED.md'>docs/MEASURED.md</a>.">Quattro righe, ognuna con un comando di verifica in <a href='docs/MEASURED.md'>docs/MEASURED.md</a>.</p>
+  </div>
+  <ol class="tldr">
+    <li data-it="4 nodi in LAN" data-en="4 nodes on the LAN">4 nodi in LAN</li>
+    <li data-it="processo FastAPI unico, 65 MB RSS, nodo da 949 MB" data-en="single FastAPI process, 65 MB RSS, 949 MB node">processo FastAPI unico, 65 MB RSS, nodo da 949 MB</li>
+    <li data-it="8 profili llama-swap, 137 test pytest" data-en="8 llama-swap profiles, 137 pytest tests">8 profili llama-swap, 137 test pytest</li>
+    <li data-it="tool calling 5 su 5, swap 4,4 s caldo / 36,4 s freddo" data-en="tool calling 5 out of 5, swap 4.4 s warm / 36.4 s cold">tool calling 5 su 5, swap 4,4 s caldo / 36,4 s freddo</li>
+  </ol>
+</section>
+
+<!-- ================================================== CLIPS -->
+<section id="clips" class="band">
+  <div class="band-head">
+    <h2 data-it="Clip generate da KOVARA" data-en="Clips generated by KOVARA">Clip generate da KOVARA</h2>
+    <p data-it="KOVARA non ha un esperto video: l'esperto <code>image</code> produce i singoli fotogrammi e lo script <code>build/make_clips.py</code> li monta con Ken Burns e dissolvenze. Nessun ffmpeg, nessuna rete, solo Pillow. «La board al lavoro» è del 28-11-2026 e viene da <b>FLUX.2 [klein] 4B Q4_0</b> (shim one-shot su <code>:8084</code>); le altre quattro clip sono del 26-27/11 e vengono da stable-diffusion.cpp SD1.5 su <code>:8083</code>, che resta attivo come fallback."
+       data-en="KOVARA has no video expert: the <code>image</code> expert produces single frames and <code>build/make_clips.py</code> assembles them with Ken Burns moves and cross-dissolves. No ffmpeg, no network, Pillow only. “The board at work” dates to 28 Nov 2026 and comes from <b>FLUX.2 [klein] 4B Q4_0</b> (one-shot shim on <code>:8084</code>); the other four clips are from 26-27 Nov and come from stable-diffusion.cpp SD1.5 on <code>:8083</code>, still live as a fallback.">KOVARA non ha un esperto video: l'esperto <code>image</code> produce i singoli fotogrammi e lo script <code>build/make_clips.py</code> li monta con Ken Burns e dissolvenze. Nessun ffmpeg, nessuna rete, solo Pillow. «La board al lavoro» è del 28-11-2026 e viene da <b>FLUX.2 [klein] 4B Q4_0</b> (shim one-shot su <code>:8084</code>); le altre quattro clip sono del 26-27/11 e vengono da stable-diffusion.cpp SD1.5 su <code>:8083</code>, che resta attivo come fallback.</p>
+  </div>
+
+  <div class="clip-grid">
+    <figure class="clip-card reveal">
+      <img class="clip" src="assets/clips/clip-board-lavoro.gif" width="400" height="400" loading="lazy"
+           alt="Clip animata: una board verde su un tavolo di legno sotto una lampada, i fili di luce che escono dal circuito, sei lampadine colorate accese, il macro del chip, i fili fino alle schedine, la rete vista dall'alto, il tavolo a lavoro finito"
+           data-alt-it="Clip animata: una board verde su un tavolo di legno sotto una lampada, i fili di luce che escono dal circuito, sei lampadine colorate accese, il macro del chip, i fili fino alle schedine, la rete vista dall'alto, il tavolo a lavoro finito"
+           data-alt-en="Animated clip: a green dev board on a wooden table under a lamp, light threads leaving the circuit, six coloured bulbs lit, a macro of the chip, the threads reaching the index cards, the web seen from above, the table at the end of the work">
+      <figcaption>
+        <strong data-it="«La board al lavoro» — 83 fotogrammi" data-en="“The board at work” — 83 frames">«La board al lavoro» — 83 fotogrammi</strong>
+        <span class="mono" data-it="7 keyframe 512×512, seed 4602 · 4602 · 4603 · 4604 · 4605 · 4606 · 4607 · FLUX.2 [klein] 4B, 4 passi cfg 1,0: 71-75 s per keyframe · 10,0 s di clip a 8 fps"
+              data-en="7 keyframes 512×512, seeds 4602, 4602, 4603, 4604, 4605, 4606, 4607 · FLUX.2 [klein] 4B, 4 steps cfg 1.0: 71-75 s per keyframe · 10.0 s clip at 8 fps">7 keyframe 512×512, seed 4602 · 4602 · 4603 · 4604 · 4605 · 4606 · 4607 · FLUX.2 [klein] 4B, 4 passi cfg 1,0: 71-75 s per keyframe · 10,0 s di clip a 8 fps</span>
+        <span data-it="Il flusso completo in sette quadri: la board spenta sotto la lampada, i fili di luce che escono dal PCB, sei lampadine che si accendono (gli esperti), il macro del chip (la scelta del Router), i fili che arrivano alle schedine della memoria, la rete vista dall'alto, il tavolo a lavoro finito. Prima clip con keyframe FLUX.2: a 4 passi rende una board riconoscibile (PCB, chip, connettori), mentre SD1.5 a 4 passi non rendeva nulla di leggibile."
+              data-en="The whole flow in seven frames: the board switched off under the lamp, light threads leaving the PCB, six bulbs lighting up (the experts), the chip macro (the Router's choice), the threads reaching the memory cards, the web from above, the table at the end of the work. First clip with FLUX.2 keyframes: at 4 steps it renders a recognisable board (PCB, chip, connectors), where SD1.5 at 4 steps rendered nothing readable.">Il flusso completo in sette quadri: la board spenta sotto la lampada, i fili di luce che escono dal PCB, sei lampadine che si accendono (gli esperti), il macro del chip (la scelta del Router), i fili che arrivano alle schedine della memoria, la rete vista dall'alto, il tavolo a lavoro finito. Prima clip con keyframe FLUX.2: a 4 passi rende una board riconoscibile (PCB, chip, connettori), mentre SD1.5 a 4 passi non rendeva nulla di leggibile.</span>
+      </figcaption>
+    </figure>
+    <figure class="clip-card reveal">
+      <img class="clip" src="assets/clips/clip-il-faro.gif" width="440" height="440" loading="lazy" alt="Clip animata: un faro che si accende, il fascio, la lanterna con il core, il prisma che divide la luce in tante luci, una barca che arriva"
+           data-alt-it="Clip animata: un faro che si accende, il fascio, la lanterna con il core, il prisma che divide la luce in tante luci, una barca che arriva"
+           data-alt-en="Animated clip: a lighthouse switching on, its beam, the lantern with the core, the prism splitting light into many lights, a boat arriving">
+      <figcaption>
+        <strong data-it="«Il faro e le tante luci» — 88 fotogrammi" data-en="“The lighthouse and the many lights” — 88 frames">«Il faro e le tante luci» — 88 fotogrammi</strong>
+        <span class="mono" data-it="7 keyframe 512×512 / 768×432, seed 4101-4106 e 4313 · 29-45 s per frame sulla Jetson · 10,6 s di clip a 8 fps"
+              data-en="7 keyframes 512×512 / 768×432, seeds 4101-4106 and 4313 · 29-45 s per frame on the Jetson · 10.6 s clip at 8 fps">7 keyframe 512×512 / 768×432, seed 4101-4106 e 4313 · 29-45 s per frame sulla Jetson · 10,6 s di clip a 8 fps</span>
+        <span data-it="Un core che illumina, tanti fasci: è la metafora del Router che smista un task all'esperto giusto."
+              data-en="One light, many beams: the metaphor for the Router sending a task to the right expert.">Un core che illumina, tanti fasci: è la metafora del Router che smista un task all'esperto giusto.</span>
+      </figcaption>
+    </figure>
+    <figure class="clip-card reveal">
+      <img class="clip" src="assets/clips/clip-uomo-bicicletta.gif" width="400" height="400" loading="lazy" alt="Clip animata: un uomo in bicicletta su una strada alberata, controluce, al tramonto"
+           data-alt-it="Clip animata: un uomo in bicicletta su una strada alberata, controluce, al tramonto"
+           data-alt-en="Animated clip: a man on a bicycle on a tree-lined road, backlit, at sunset">
+      <figcaption>
+        <strong data-it="«L'uomo in bicicletta» — 90 fotogrammi" data-en="“The man on the bicycle” — 90 frames">«L'uomo in bicicletta» — 90 fotogrammi</strong>
+        <span class="mono" data-it="6 keyframe 512×512 · 10 s di clip a 9 fps · dissolvenze da 0,55 s"
+              data-en="6 keyframes 512×512 · 10 s clip at 9 fps · 0.55 s cross-dissolves">6 keyframe 512×512 · 10 s di clip a 9 fps · dissolvenze da 0,55 s</span>
+        <span data-it="La prima clip del progetto: un ciclista che attraversa una strada di luce, generata frame per frame da un modello SD1.5 su una board da 10 W."
+              data-en="The project's first clip: a cyclist crossing a road of light, generated frame by frame by an SD1.5 model on a 10 W board.">La prima clip del progetto: un ciclista che attraversa una strada di luce, generata frame per frame da un modello SD1.5 su una board da 10 W.</span>
+      </figcaption>
+    </figure>
+
+    <figure class="clip-card reveal">
+      <img class="clip" src="assets/clips/clip-le-carte.gif" width="400" height="400" loading="lazy"
+           alt="Clip animata: una parete di schedine d'archivio, una schedina luminosa estratta, un filo di luce fra due gruppi, la schedina rimessa al suo posto"
+           data-alt-it="Clip animata: una parete di schedine d'archivio, una schedina luminosa estratta, un filo di luce fra due gruppi, la schedina rimessa al suo posto"
+           data-alt-en="Animated clip: a wall of archive index cards, a glowing card pulled out, a thread of light between two groups, the card put back">
+      <figcaption>
+        <strong data-it="«Le carte della memoria» — 74 fotogrammi" data-en="“The cards of memory” — 74 frames">«Le carte della memoria» — 74 fotogrammi</strong>
+        <span class="mono" data-it="5 keyframe 512×512, seed 4411 · 4402 · 4403 · 4412 · 4405 · 8,9 s di clip a 8 fps · dissolvenze 0,6 s"
+              data-en="5 keyframes 512×512, seeds 4411, 4402, 4403, 4412, 4405 · 8.9 s clip at 8 fps · 0.6 s cross-dissolves">5 keyframe 512×512, seed 4411 · 4402 · 4403 · 4412 · 4405 · 8,9 s di clip a 8 fps · dissolvenze 0,6 s</span>
+        <span data-it="La memoria ibrida raccontata per immagini: la schedina estratta dall'archivio (ricerca esatta), il filo che collega due gruppi (vicinanza vettoriale), la schedina che torna al suo posto."
+              data-en="The hybrid memory told as images: the card pulled from the archive (exact search), the thread joining two groups (vector proximity), the card going back to its slot.">La memoria ibrida raccontata per immagini: la schedina estratta dall'archivio (ricerca esatta), il filo che collega due gruppi (vicinanza vettoriale), la schedina che torna al suo posto.</span>
+      </figcaption>
+    </figure>
+
+    <figure class="clip-card reveal">
+      <img class="clip" src="assets/clips/clip-sei-fili.gif" width="400" height="400" loading="lazy"
+           alt="Clip animata: una lampada sopra un piccolo core, tre punti di luce su un cavo, barattoli colorati accesi su una mensola, un relais metallico, un tavolo in ordine all'alba"
+           data-alt-it="Clip animata: una lampada sopra un piccolo core, tre punti di luce su un cavo, barattoli colorati accesi su una mensola, un relais metallico, un tavolo in ordine all'alba"
+           data-alt-en="Animated clip: a lamp over a small core, three points of light on a cable, coloured jars lit on a shelf, a metal relay, a tidy table at dawn">
+      <figcaption>
+        <strong data-it="«Il tavolo dei sei fili» — 75 fotogrammi" data-en="“The table of six threads” — 75 frames">«Il tavolo dei sei fili» — 75 fotogrammi</strong>
+        <span class="mono" data-it="5 keyframe 512×512, seed 4521 · 4522 · 4503 · 4504 · 4505 · 9,0 s di clip a 8 fps · dissolvenze 0,6 s"
+              data-en="5 keyframes 512×512, seeds 4521, 4522, 4503, 4504, 4505 · 9.0 s clip at 8 fps · 0.6 s cross-dissolves">5 keyframe 512×512, seed 4521 · 4522 · 4503 · 4504 · 4505 · 9,0 s di clip a 8 fps · dissolvenze 0,6 s</span>
+        <span data-it="Il Pi Agent che tocca le cose: il core illuminato, i cavi che portano ai tool, gli esperti accesi uno per colore, il relais che è il Router, il tavolo a lavoro finito. Il flusso reale è questo: Pi tool call → Router → esperto → risposta testuale → Pi esegue."
+              data-en="The Pi Agent touching things: the lit core, the cables leading to the tools, the experts lit one per colour, the relay as the Router, the table at the end of the work. The real flow is this: Pi tool call → Router → expert → textual answer → Pi executes.">Il Pi Agent che tocca le cose: il core illuminato, i cavi che portano ai tool, gli esperti accesi uno per colore, il relais che è il Router, il tavolo a lavoro finito. Il flusso reale è questo: Pi tool call → Router → esperto → risposta testuale → Pi esegue.</span>
+      </figcaption>
+    </figure>
+  </div>
+
+  <div class="strip-row">
+    <figure class="reveal">
+      <img src="assets/clips/keyframe-board-lavoro.png" width="1460" height="226" loading="lazy" alt="Striscia dei keyframe della clip della board al lavoro"
+           data-alt-it="Striscia dei keyframe della clip della board al lavoro" data-alt-en="Keyframe strip of the board at work clip">
+      <figcaption class="mono" data-it="keyframe della clip «La board al lavoro»" data-en="keyframes of “The board at work”">keyframe della clip «La board al lavoro»</figcaption>
+    </figure>
+    <figure class="reveal">
+      <img src="assets/clips/keyframe-il-faro.png" width="1460" height="226" loading="lazy" alt="Striscia dei keyframe della clip del faro"
+           data-alt-it="Striscia dei keyframe della clip del faro" data-alt-en="Keyframe strip of the lighthouse clip">
+      <figcaption class="mono" data-it="keyframe della clip «Il faro»" data-en="keyframes of “The lighthouse”">keyframe della clip «Il faro»</figcaption>
+    </figure>
+    <figure class="reveal">
+      <img src="assets/clips/keyframe-uomo-bicicletta.png" width="1250" height="226" loading="lazy" alt="Striscia dei keyframe della clip dell'uomo in bicicletta"
+           data-alt-it="Striscia dei keyframe della clip dell'uomo in bicicletta" data-alt-en="Keyframe strip of the man on the bicycle clip">
+      <figcaption class="mono" data-it="keyframe della clip «L'uomo in bicicletta»" data-en="keyframes of “The man on the bicycle”">keyframe della clip «L'uomo in bicicletta»</figcaption>
+    </figure>
+    <figure class="reveal">
+      <img src="assets/clips/keyframe-le-carte.png" width="1040" height="226" loading="lazy" alt="Striscia dei keyframe della clip delle carte della memoria"
+           data-alt-it="Striscia dei keyframe della clip delle carte della memoria" data-alt-en="Keyframe strip of the cards of memory clip">
+      <figcaption class="mono" data-it="keyframe della clip «Le carte della memoria»" data-en="keyframes of “The cards of memory”">keyframe della clip «Le carte della memoria»</figcaption>
+    </figure>
+    <figure class="reveal">
+      <img src="assets/clips/keyframe-sei-fili.png" width="1040" height="226" loading="lazy" alt="Striscia dei keyframe della clip del tavolo dei sei fili"
+           data-alt-it="Striscia dei keyframe della clip del tavolo dei sei fili" data-alt-en="Keyframe strip of the table of six threads clip">
+      <figcaption class="mono" data-it="keyframe della clip «Il tavolo dei sei fili»" data-en="keyframes of “The table of six threads”">keyframe della clip «Il tavolo dei sei fili»</figcaption>
+    </figure>
+  </div>
+
+  <p class="note mono" data-it="Controllo dei keyframe nuovi: 16 generati, 10 usati, 6 scartati. Ognuno misurato con <code>build/optimize_frames.py</code> (mediana di luminanza, neri chiusi, bianchi bruciati, distanza dal frame precedente) e schiarito solo se sotto soglia: 48% e 54% di byte in meno sui due gruppi. La lettura visiva è dell'esperto web (MiniCPM-V) sulle copie schiarite in <code>build/qc/</code>."
+     data-en="Review of the new keyframes: 16 generated, 10 used, 6 discarded. Each measured by <code>build/optimize_frames.py</code> (luminance median, clipped blacks, clipped whites, distance from the previous frame) and brightened only below threshold: 48% and 54% fewer bytes on the two groups. Visual reading comes from the web expert (MiniCPM-V) on the brightened copies in <code>build/qc/</code>.">Controllo dei keyframe nuovi: 16 generati, 10 usati, 6 scartati. Ognuno misurato con <code>build/optimize_frames.py</code> (mediana di luminanza, neri chiusi, bianchi bruciati, distanza dal frame precedente) e schiarito solo se sotto soglia: 48% e 54% di byte in meno sui due gruppi. La lettura visiva è dell'esperto web (MiniCPM-V) sulle copie schiarite in <code>build/qc/</code>.</p>
+
+  <p class="note mono" data-it="Sessione FLUX.2 (28-11-2026): 9 keyframe generati, 7 usati. Stessa Jetson, esperto <code>image</code> ora su FLUX.2 [klein] 4B Q4_0: <b>71-75 s</b> a 512×512 con 4 passi e cfg 1,0 (72,8 s il task di verifica), <b>180 s</b> con i default 20 passi e cfg 6,0. Due keyframe scartati per neri chiusi (mediana 21 e 13, neri 36% e 45%) e rigenerati con lo stesso seed e il prompt corretto &quot;shadows open and detailed&quot;: mediana 40 e 29, neri 9,7% e 40%. Correzione finale con <b>lift di gamma</b> (0,75-0,95) invece di moltiplicare la luminosità: ×1,5 portava la mediana solo a 19-31 e bruciava la lampada. Peso misurato: <b>57,6 KB per fotogramma</b> a 400×400 contro 35,9-54,6 KB delle clip SD1.5, cioé piu dettaglio a parita di pixel."
+     data-en="FLUX.2 session (28 Nov 2026): 9 keyframes generated, 7 used. Same Jetson, the <code>image</code> expert now on FLUX.2 [klein] 4B Q4_0: <b>71-75 s</b> at 512×512 with 4 steps and cfg 1.0 (72.8 s for the verification task), <b>180 s</b> with the default 20 steps and cfg 6.0. Two keyframes discarded for crushed blacks (median 21 and 13, blacks 36% and 45%) and regenerated with the same seed and a corrected prompt &quot;shadows open and detailed&quot;: median 40 and 29, blacks 9.7% and 40%. Final correction with a <b>gamma lift</b> (0.75-0.95) instead of multiplying brightness: ×1.5 only reached median 19-31 and blew the lamp. Measured weight: <b>57.6 KB per frame</b> at 400×400 versus 35.9-54.6 KB for the SD1.5 clips, i.e. more detail per pixel.">Sessione FLUX.2 (28-11-2026): 9 keyframe generati, 7 usati. Stessa Jetson, esperto <code>image</code> ora su FLUX.2 [klein] 4B Q4_0: <b>71-75 s</b> a 512×512 con 4 passi e cfg 1,0 (72,8 s il task di verifica), <b>180 s</b> con i default 20 passi e cfg 6,0. Due keyframe scartati per neri chiusi (mediana 21 e 13, neri 36% e 45%) e rigenerati con lo stesso seed e il prompt corretto &quot;shadows open and detailed&quot;: mediana 40 e 29, neri 9,7% e 40%. Correzione finale con <b>lift di gamma</b> (0,75-0,95) invece di moltiplicare la luminosità: ×1,5 portava la mediana solo a 19-31 e bruciava la lampada. Peso misurato: <b>57,6 KB per fotogramma</b> a 400×400 contro 35,9-54,6 KB delle clip SD1.5, cioé piu dettaglio a parita di pixel.</p>
+
+  <p class="note mono" data-it="42 immagini generate in tre sessioni: 17 nella prima (14 task, seed fissi su tutti tranne il primo), 16 keyframe per le due clip del 27-11, 9 keyframe FLUX.2 del 28-11. Prompt completi, seed, passi, CFG, tempi e sha256 di ogni file sono in <code>build/prompts.md</code>. Riproducibili."
+     data-en="42 images generated across three sessions: 17 in the first one (14 tasks, fixed seeds on all but the first), 16 keyframes for the two clips of 27 Nov, 9 FLUX.2 keyframes on 28 Nov. Full prompts, seeds, steps, CFG, timings and sha256 of every file are in <code>build/prompts.md</code>. Reproducible.">42 immagini generate in tre sessioni: 17 nella prima (14 task, seed fissi su tutti tranne il primo), 16 keyframe per le due clip del 27-11, 9 keyframe FLUX.2 del 28-11. Prompt completi, seed, passi, CFG, tempi e sha256 di ogni file sono in <code>build/prompts.md</code>. Riproducibili.</p>
+</section>
+
+<!-- ================================================== PERCHE -->
+<section id="perche" class="band alt">
+  <div class="band-head">
+    <h2 data-it="Perché interessa a chi fa AI locale" data-en="Why it matters to people who run local AI">Perché interessa a chi fa AI locale</h2>
+  </div>
+  <div class="card-grid">
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/core-chip.jpg" width="512" height="512" loading="lazy" alt="Una board embedded illuminata"></div>
+      <h3 data-it="Hardware reale, non un benchmark da datacenter" data-en="Real hardware, not a datacenter benchmark">Hardware reale, non un benchmark da datacenter</h3>
+      <p data-it="949 MB di RAM sul nodo che orchestra, 7,4 GiB su quello che inferisce. Le scelte nascono da misure prese su queste due macchine: soglia RAM di ammissione, swap a modello singolo, un worker per host."
+         data-en="949 MB of RAM on the orchestrating node, 7.4 GiB on the inferring one. The design choices come from measurements taken on these two machines: RAM admission threshold, single-model swap, one worker per host.">949 MB di RAM sul nodo che orchestra, 7,4 GiB su quello che inferisce. Le scelte nascono da misure prese su queste due macchine: soglia RAM di ammissione, swap a modello singolo, un worker per host.</p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/lamp-core.jpg" width="512" height="512" loading="lazy" alt="Una board al posto della lampadina in una lanterna"></div>
+      <h3 data-it="Un modello alla volta: lo swap è design, non un difetto" data-en="One model at a time: swapping is design, not a flaw">Un modello alla volta: lo swap è design, non un difetto</h3>
+      <p data-it="llama-swap carica il modello chiesto e scarica l'altro. Misurato: 4,4 s a peso caldo, 36,4 s freddo, con <code>ttl</code> e preload a decidere quanto paghi. Due modelli generativi non convivono: il Core lo sa e lo dichiara."
+         data-en="llama-swap loads the requested model and unloads the other. Measured: 4.4 s warm, 36.4 s cold, with <code>ttl</code> and preload deciding what you pay. Two generative models cannot coexist: the Core knows it and says so."></p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/prism-rays.jpg" width="512" height="512" loading="lazy" alt="Un fascio di luce diviso in molti fasci colorati"></div>
+      <h3 data-it="Onestà come funzionalità" data-en="Honesty as a feature">Onestà come funzionalità</h3>
+      <p data-it="Il Model Manager verifica <em>quale modello è servito davvero</em> (<code>/v1/models</code> + <code>/running</code> + campo <code>model</code> della risposta) e fa fallire il task invece di attribuirlo all'esperto sbagliato. <code>installed: false</code> blocca i modelli fantasma."
+         data-en="The Model Manager verifies <em>which model was actually served</em> (<code>/v1/models</code> + <code>/running</code> + the <code>model</code> field of the answer) and fails the task instead of attributing it to the wrong expert. <code>installed: false</code> blocks ghost models."></p>
+    </article>
+  </div>
+</section>
+
+<!-- ================================================== ARCHITETTURA -->
+<section id="architettura" class="band">
+  <div class="band-head">
+    <h2 data-it="Architettura" data-en="Architecture">Architettura</h2>
+    <p data-it="Quattro nodi, tutti in casa: un GMKtec che fa il cervello del coordinatore, un portatile che esegue l'agente, un Raspberry che orchestra, una Jetson che inferisce. Nessuna esposizione Internet. Dettaglio completo in <a href='docs/ARCHITECTURE.md'>docs/ARCHITECTURE.md</a>."
+       data-en="Four nodes, all at home: a GMKtec running the coordinator's brain, a laptop running the agent, a Raspberry doing the orchestration, a Jetson doing the inference. No internet exposure. Full detail in <a href='docs/ARCHITECTURE.md'>docs/ARCHITECTURE.md</a>."></p>
+  </div>
+
+  <div class="nodes">
+    <div class="node reveal">
+      <div class="node-top mono"><span class="dot"></span>192.168.1.22 · GMKtec EVO-X2 Pro</div>
+      <h3 data-it="La mente del coordinatore" data-en="The coordinator's brain">La mente del coordinatore</h3>
+      <ul class="mono small">
+        <li data-it="64 GB RAM (68 GB nel master plan)" data-en="64 GB RAM (68 GB in the master plan)">64 GB RAM (68 GB nel master plan)</li>
+        <li>:8080 <b>Servizio Strata</b> (API key, LAN)</li>
+        <li>qwen3.8-flash-next-iq3_xxs</li>
+        <li data-it="contesto 204.800 token, input immagine attivo" data-en="204,800 token context, image input active">contesto 204.800 token, input immagine attivo</li>
+        <li data-it="e' il modello che ha scritto questa pagina" data-en="it is the model that wrote this page">e' il modello che ha scritto questa pagina</li>
+      </ul>
+    </div>
+    <div class="node reveal">
+      <div class="node-top mono"><span class="dot"></span>192.168.1.23 · portatile «marco-K50IJ»</div>
+      <h3 data-it="L'agente" data-en="The agent">L'agente</h3>
+      <ul class="mono small">
+        <li>Pi Agent 1.6.1 + kovara-extension</li>
+        <li data-it="6 strumenti kovara_* verso il Core" data-en="6 kovara_* tools to the Core">6 strumenti kovara_* verso il Core</li>
+        <li data-it="sceglie, decide, <b>esegue</b> le tool call" data-en="chooses, decides, <b>executes</b> the tool calls"></li>
+        <li data-it="1,9 GiB RAM: bastano per orchestrare" data-en="1.9 GiB RAM: enough to orchestrate">1,9 GiB RAM: bastano per orchestrare</li>
+        <li data-it="il Core <b>non</b> esegue shell ne' tocca file" data-en="the Core does <b>not</b> run shells or touch files"></li>
+      </ul>
+    </div>
+    <div class="node reveal">
+      <div class="node-top mono"><span class="dot"></span>192.168.1.16 · Raspberry Pi «marco-raspPy»</div>
+      <h3 data-it="KOVARA Core" data-en="KOVARA Core">KOVARA Core</h3>
+      <ul class="mono small">
+        <li>FastAPI · uvicorn · <b>1 processo</b></li>
+        <li>https://0.0.0.0:8082 (TLS autoprodotto)</li>
+        <li>Router SMART · SmartQueue · EventBus</li>
+        <li>ModelManager · ResourceMonitor · Metrics</li>
+        <li>SQLite WAL (coda, eventi, memoria, serie)</li>
+        <li>Dashboard live servita dal Core (WS)</li>
+        <li data-it="949 MB RAM · Core ~65 MB RSS" data-en="949 MB RAM · Core ~65 MB RSS">949 MB RAM · Core ~65 MB RSS</li>
+        <li>systemd: active + enabled</li>
+      </ul>
+    </div>
+    <div class="node reveal">
+      <div class="node-top mono"><span class="dot"></span>192.168.1.24 · Jetson Orin Nano (8 GB)</div>
+      <h3 data-it="Gli esperti" data-en="The experts">Gli esperti</h3>
+      <ul class="mono small">
+        <li>:8080 llama-swap v275 — 8 profili GGUF (<code>/v1/models</code>)</li>
+        <li>:8081 llama.cpp + Nomic embed v1.5 (protetto)</li>
+        <li>:8083 sd-server (stable-diffusion.cpp SD1.5, CUDA) &mdash; fallback</li>
+        <li>:8084 flux shim (FLUX.2 [klein] 4B Q4_0, sd-cli one-shot)</li>
+        <li>llama.cpp d63fbfe79 · SD.cpp 00a944f</li>
+        <li data-it="Ubuntu 22.04.5 · L4T R36.5.0 · aarch64" data-en="Ubuntu 22.04.5 · L4T R36.5.0 · aarch64">Ubuntu 22.04.5 · L4T R36.5.0 · aarch64</li>
+        <li data-it="10-12 W di picco, 53,7-55,7 °C" data-en="10-12 W peak, 53.7-55.7 °C">10-12 W di picco, 53,7-55,7 °C</li>
+        <li data-it="233 GB NVMe, 18 cartelle di modelli (GGUF, text encoder, VAE)" data-en="233 GB NVMe, 18 model folders (GGUF, text encoders, VAE)">233 GB NVMe, 18 cartelle di modelli (GGUF, text encoder, VAE)</li>
+      </ul>
+    </div>
+    <div class="node reveal">
+      <div class="node-top mono"><span class="dot"></span>Browser LAN</div>
+      <h3 data-it="La dashboard" data-en="The dashboard">La dashboard</h3>
+      <ul class="mono small">
+        <li>https://192.168.1.16:8082/ → Accedi</li>
+        <li data-it="API key → sessione JWT (ttl 900 s)" data-en="API key → JWT session (ttl 900 s)">API key → sessione JWT (ttl 900 s)</li>
+        <li>WSS · auth nel primo frame</li>
+        <li data-it="11 pannelli, Chart.js servito in locale" data-en="11 panels, Chart.js served locally">11 pannelli, Chart.js servito in locale</li>
+      </ul>
+    </div>
+  </div>
+
+<pre class="ascii mono reveal ascii-it">
+  Pi Agent 1.6.1  (portatile 1,9 GiB)            Browser LAN
+        |  kovara-extension, 6 strumenti             |  HTTPS + WSS
+        v                                            v
+  KOVARA Core  -- FastAPI :8082, TLS autoprodotto, SQLite WAL, un processo
+  |-- Router SMART  --> ModelManager (gate) --> ResourceMonitor
+  |-- SmartQueue (asyncio + SQLite, 1 worker per host)
+  |-- EventBus  --> DashboardHub (WS live, auth nel primo frame)
+  |-- MetricsCollector (1 campione / 10 s, retention 24 h)
+  '-- ExpertClient --v http://192.168.1.24:8080  llama-swap v275  (8 profili)
+                     +-> http://192.168.1.24:8081  Nomic embeddings (protetto)
+                     +-> http://192.168.1.24:8084  flux shim (FLUX.2 klein 4B)
+                     '--> http://192.168.1.24:8083  sd-server SD1.5 (fallback)
+
+  La mente che coordina tutto questo NON sta nel cloud:
+  http://192.168.1.22:8080/v1  (GMKtec EVO-X2 Pro, 64 GB, servizio Strata)
+      qwen3.8-flash-next-iq3_xxs -- contesto 204.800 token -- input immagini
+</pre>
+
+<pre class="ascii mono reveal ascii-en">
+  Pi Agent 1.6.1  (laptop 1.9 GiB)              Browser on the LAN
+        |  kovara-extension, 6 tools                |  HTTPS + WSS
+        v                                           v
+  KOVARA Core  -- FastAPI :8082, self-signed TLS, SQLite WAL, 1 process
+  |-- Router SMART  --> ModelManager (gate) --> ResourceMonitor
+  |-- SmartQueue (asyncio + SQLite, 1 worker per host)
+  |-- EventBus  --> DashboardHub (live WS, auth in the first frame)
+  |-- MetricsCollector (1 sample / 10 s, 24 h retention)
+  '-- ExpertClient --v http://192.168.1.24:8080  llama-swap v275  (8 profiles)
+                     +-> http://192.168.1.24:8081  Nomic embeddings (guarded)
+                     +-> http://192.168.1.24:8084  flux shim (FLUX.2 klein 4B)
+                     '--> http://192.168.1.24:8083  sd-server SD1.5 (fallback)
+
+  The mind coordinating all this is NOT in the cloud:
+  http://192.168.1.22:8080/v1  (GMKtec EVO-X2 Pro, 64 GB, Strata service)
+      qwen3.8-flash-next-iq3_xxs -- 204,800 token context -- image input
+</pre>
+
+<pre class="ascii ascii-narrow ascii-it mono reveal">
+Pi Agent (1,9 GiB)      Browser LAN
+       \                /
+        v              v
+   KOVARA Core :8082
+   FastAPI · TLS · SQLite WAL
+   un processo, 1 worker per host
+       |
+       +-- Router SMART
+       +-- ModelManager (gate)
+       +-- ResourceMonitor
+       +-- SmartQueue (asyncio)
+       +-- EventBus -> DashboardHub
+       +-- MetricsCollector (10 s)
+       v   192.168.1.24 (Jetson)
+   llama-swap :8080 (8 profili)
+   Nomic embed  :8081
+   flux shim    :8084
+   sd-server    :8083 (fallback)
+       |
+   192.168.1.22:8080 Strata
+   qwen3.8-flash  204.800 token
+</pre>
+
+<pre class="ascii ascii-narrow ascii-en mono reveal">
+Pi Agent (1.9 GiB)       LAN browser
+       \                /
+        v              v
+   KOVARA Core :8082
+   FastAPI · TLS · SQLite WAL
+   1 process, 1 worker per host
+       |
+       +-- Router SMART
+       +-- ModelManager (gate)
+       +-- ResourceMonitor
+       +-- SmartQueue (asyncio)
+       +-- EventBus -> DashboardHub
+       +-- MetricsCollector (10 s)
+       v   192.168.1.24 (Jetson)
+   llama-swap :8080 (8 profiles)
+   Nomic embed  :8081
+   flux shim    :8084
+   sd-server    :8083 (fallback)
+       |
+   192.168.1.22:8080 Strata
+   qwen3.8-flash  204,800 tokens
+</pre>
+
+  <div class="flow">
+    <h3 data-it="Come fluisce un task" data-en="How a task flows">Come fluisce un task</h3>
+    <ol class="steps">
+      <li data-it="<b>POST /tasks</b> con API key → coda SmartQueue, riga SQLite <code>status=queued</code>, evento <code>task_created</code>." data-en="<b>POST /tasks</b> with an API key → SmartQueue, SQLite row <code>status=queued</code>, event <code>task_created</code>."></li>
+      <li data-it="Il worker asyncio reclama il task (<code>claim_next_task</code>, confronto-e-confronto: nessun doppio possesso)." data-en="The asyncio worker claims the task (<code>claim_next_task</code>, compare-and-swap: no double ownership)."></li>
+      <li data-it="<b>Router.select(kind)</b> costruisce la catena di candidati e scrive la motivazione sul task." data-en="<b>Router.select(kind)</b> builds the candidate chain and writes its reasoning on the task."></li>
+      <li data-it="<b>ModelManager.admit()</b>: probe <code>/health</code>, <code>/v1/models</code> (servibili), <code>/running</code> (caricati), soglie RAM/disco, lock per host." data-en="<b>ModelManager.admit()</b>: probe <code>/health</code>, <code>/v1/models</code> (servable), <code>/running</code> (loaded), RAM/disk thresholds, per-host lock."></li>
+      <li data-it="<b>ExpertClient.chat</b> → <code>/v1/chat/completions</code> (con <code>tools</code> se il task li ha). Per l'esperto immagine: <code>POST /sdapi/v1/txt2img</code>." data-en="<b>ExpertClient.chat</b> → <code>/v1/chat/completions</code> (with <code>tools</code> if the task has them). For the image expert: <code>POST /sdapi/v1/txt2img</code>."></li>
+      <li data-it="Verifica post-risposta: il campo <code>model</code> restituito deve coincidere con l'esperto atteso, altrimenti <code>model_mismatch</code> e task fallito." data-en="Post-answer check: the returned <code>model</code> field must match the expected expert, otherwise <code>model_mismatch</code> and the task fails."></li>
+      <li data-it="Le tool call <b>non</b> sono eseguite dal Core: tornano come proposta e le applica il coordinatore. Esito <code>completed</code>/<code>failed</code>, evento, metriche (token, ms)." data-en="Tool calls are <b>not</b> executed by the Core: they come back as a proposal and the coordinator applies them. Outcome <code>completed</code>/<code>failed</code>, event, metrics (tokens, ms)."></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================================================== COORDINATORE -->
+<section id="coordinatore" class="band alt">
+  <div class="band-head">
+    <h2 data-it="Il livello Pi Agent: chi decide davvero" data-en="The Pi Agent layer: who really decides">Il livello Pi Agent: chi decide davvero</h2>
+    <p data-it="KOVARA non e' un agente: e' il livello sotto l'agente. Le decisioni le prende <b>Pi Agent</b>, che gira su un portatile da 1,9 GiB e parla con sei strumenti. Il modello che sta ragionando in questo momento non e' un servizio cloud: e' <code>qwen3.8-flash-next-iq3_xxs</code>, servito da <b>Strata</b> sul GMKtec EVO-X2 Pro da 64 GB della stessa LAN. Gli esperti restano strumenti subordinati: testo in ingresso, testo (o PNG) in uscita, mai shell e mai file."
+       data-en="KOVARA is not an agent: it is the layer below the agent. Decisions are made by <b>Pi Agent</b>, running on a 1.9 GiB laptop and talking through six tools. The model reasoning right now is not a cloud service: it is <code>qwen3.8-flash-next-iq3_xxs</code>, served by <b>Strata</b> on the 64 GB GMKtec EVO-X2 Pro on the same LAN. The experts stay subordinate tools: text in, text (or PNG) out, never a shell, never files."></p>
+  </div>
+
+  <div class="card-grid">
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/cyclist-trail.jpg" width="768" height="448" loading="lazy" alt="Un ciclista su una strada di luce"></div>
+      <h3 data-it="L'agente: 6 strumenti, nessuna magia" data-en="The agent: 6 tools, no magic">L'agente: 6 strumenti, nessuna magia</h3>
+      <p data-it="<code>kovara-extension</code> espone <code>kovara_health_check</code>, <code>kovara_model_status</code>, <code>kovara_select_expert</code>, <code>kovara_run_task</code>, <code>kovara_memory_search</code>, <code>kovara_memory_store</code>. Trasporto HTTPS con il certificato LAN come CA e chiave di sessione da file con permessi 0600: con 0644 l'estensione la rifiuta."
+         data-en="<code>kovara-extension</code> exposes <code>kovara_health_check</code>, <code>kovara_model_status</code>, <code>kovara_select_expert</code>, <code>kovara_run_task</code>, <code>kovara_memory_search</code>, <code>kovara_memory_store</code>. Transport is HTTPS with the LAN certificate as CA and a session key file with 0600 permissions: with 0644 the extension refuses it."></p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/core-chip.jpg" width="512" height="512" loading="lazy" alt="Una board illuminata in primo piano"></div>
+      <h3 data-it="Il cervello dell'agente e' locale" data-en="The agent's brain is local">Il cervello dell'agente e' locale</h3>
+      <p data-it="Provider <code>strata</code>, endpoint <code>http://192.168.1.22:8080/v1</code>, modello <code>qwen3.8-flash-next-iq3_xxs</code>: contesto 204.800 token, input immagini attivo, costo dichiarato zero perche' non c'e' nessun provider da pagare. <code>/health</code> risponde <code>{&quot;loaded&quot;: true}</code> sulla LAN."
+         data-en="Provider <code>strata</code>, endpoint <code>http://192.168.1.22:8080/v1</code>, model <code>qwen3.8-flash-next-iq3_xxs</code>: 204,800 token context, image input active, declared cost zero because there is no provider to pay. <code>/health</code> answers <code>{&quot;loaded&quot;: true}</code> on the LAN."></p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/road-light.jpg" width="512" height="512" loading="lazy" alt="Una strada illuminata di notte"></div>
+      <h3 data-it="Tool call: proposta dal modello, eseguita dall'agente" data-en="Tool calls: proposed by the model, executed by the agent">Tool call: proposta dal modello, eseguita dall'agente</h3>
+      <p data-it="Il Core inoltra gli strumenti al modello esperto e restituisce le chiamate strutturate (<code>finish_reason: tool_calls</code>), con il fallback del parser XML per i modelli che emettono XML nel testo. <b>Nessuna chiamata viene eseguita dal Core</b>: la decisione di applicarla resta del coordinatore."
+         data-en="The Core forwards the tools to the expert model and returns structured calls (<code>finish_reason: tool_calls</code>), with the XML parser as fallback for models that emit XML in the text. <b>No call is executed by the Core</b>: applying it stays the coordinator's decision."></p>
+    </article>
+  </div>
+
+  <table class="tab reveal">
+    <thead>
+      <tr><th>strumento / tool</th><th data-it="cosa fa" data-en="what it does">cosa fa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="mono">kovara_health_check</td><td data-it="stato del Core e risorse del nodo" data-en="Core status and node resources">stato del Core e risorse del nodo</td></tr>
+      <tr><td class="mono">kovara_model_status</td><td data-it="servizio raggiungibile, modello caricato, corrispondenza" data-en="service reachable, model loaded, match">servizio raggiungibile, modello caricato, corrispondenza</td></tr>
+      <tr><td class="mono">kovara_select_expert</td><td data-it="quale esperto sceglierebbe il Router, e perche'" data-en="which expert the Router would pick, and why">quale esperto sceglierebbe il Router, e perche'</td></tr>
+      <tr><td class="mono">kovara_run_task</td><td data-it="coda, experts e (per image) PNG su disco del Core" data-en="queue, experts and (for image) PNG on the Core disk">coda, experts e (per image) PNG su disco del Core</td></tr>
+      <tr><td class="mono">kovara_memory_search</td><td data-it="ricerca ibrida FTS5 + vettori, mode dichiarato" data-en="hybrid FTS5 + vector search, mode declared">ricerca ibrida FTS5 + vettori, mode dichiarato</td></tr>
+      <tr><td class="mono">kovara_memory_store</td><td data-it="indicizza un documento come nuova versione" data-en="indexes a document as a new version">indicizza un documento come nuova versione</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================== ESPERTI -->
+<section id="esperti" class="band alt">
+  <div class="band-head">
+    <h2 data-it="Gli esperti" data-en="The experts">Gli esperti</h2>
+    <p data-it="Sei ruoli su due porte. Le colonne tok/s vengono dal benchmark del 2026-11-24 (<a href='docs/BENCHMARK.md'>docs/BENCHMARK.md</a>) e sono replicate da <code>scripts/benchmark_experts.py</code>."
+       data-en="Six roles on two ports. The tok/s columns come from the 2026-11-24 benchmark (<a href='docs/BENCHMARK.md'>docs/BENCHMARK.md</a>) and are reproducible with <code>scripts/benchmark_experts.py</code>."></p>
+  </div>
+
+  <div class="experts">
+    <article class="expert reveal">
+      <img src="assets/img/core-board.jpg" width="512" height="512" loading="lazy" alt="Scheda embedded illuminata di arancio" data-alt-it="Scheda embedded illuminata di arancio" data-alt-en="Embedded board lit in orange">
+      <div>
+        <h3>General / Coder · MiniCPM5-2B</h3>
+        <p class="mono small">coder-minicpm5-2b · Q4_K_M · ctx 8192 · preload</p>
+        <div class="bar"><span style="--pct:72%"></span><em>18,6 tok/s</em></div>
+        <p data-it="Tool calling nativo verificato 5 prove su 5 con strumenti realmente eseguiti; <code>content</code> pieno. È anche l'esperto General (decisione dell'operatore, motivata dai numeri)."
+           data-en="Native tool calling verified 5 out of 5 with tools actually executed; full <code>content</code>. It is also the General expert (an operator decision, justified by the numbers)."></p>
+      </div>
+    </article>
+    <article class="expert reveal">
+      <img src="assets/img/document-scan.jpg" width="512" height="512" loading="lazy" alt="Foglio illuminato da una lama di luce azzurra" data-alt-it="Foglio illuminato da una lama di luce azzurra" data-alt-en="Sheet lit by a blade of blue light">
+      <div>
+        <h3>Vision · MiniCPM-V-4.7-1B</h3>
+        <p class="mono small">vision-minicpm-v47 · Q4_K_M + mmproj f16 · --image-max-tokens 1024</p>
+        <div class="bar"><span style="--pct:60%"></span><em>4 prove su 4 · 4,34 s</em></div>
+        <p data-it="Prova reale su un'immagine di test: 4 attese su 4 (senza <code>--image-max-tokens</code>: 2 su 4, sotto-campionamento misurato)."
+           data-en="Real test on a test image: 4 expected findings out of 4 (without <code>--image-max-tokens</code>: 2 out of 4, measured under-sampling)."></p>
+      </div>
+    </article>
+    <article class="expert reveal">
+      <img src="assets/img/scan-line.jpg" width="512" height="512" loading="lazy" alt="Linea di scansione su una superficie scura" data-alt-it="Linea di scansione su una superficie scura" data-alt-en="Scan line across a dark surface">
+      <div>
+        <h3>OCR · MiniCPM-OCR-1.0</h3>
+        <p class="mono small">ocr-minicpm10 · Q4_K_M + mmproj f16 · 529 MB + 901 MB</p>
+        <div class="bar"><span style="--pct:55%"></span><em>2 prove su 2</em></div>
+        <p data-it="Documenti e tabelle letti sulla Jetson, senza passare da servizi esterni."
+           data-en="Documents and tables read on the Jetson, without going through external services.">Documenti e tabelle letti sulla Jetson, senza passare da servizi esterni.</p>
+      </div>
+    </article>
+    <article class="expert reveal">
+      <img src="assets/img/memory-prints.jpg" width="512" height="512" loading="lazy" alt="Stampe e carte impilate vicino a una macchina" data-alt-it="Stampe e carte impilate vicino a una macchina" data-alt-en="Prints and cards stacked beside a machine">
+      <div>
+        <h3>Memory · Nomic embed v1.5</h3>
+        <p class="mono small">:8081 · 768 dim · residente, servizio protetto</p>
+        <div class="bar"><span style="--pct:100%"></span><em>hybrid · BM25 + coseno</em></div>
+        <p data-it="Memoria ibrida: chunking adattivo, FTS5 (BM25) e vettori Nomic fusi con Reciprocal Rank Fusion su <code>1/(60+rank)</code>. Ogni indicizzazione crea una versione; le vecchie restano cercabili e i conflitti vengono dichiarati, non risolti in silenzio."
+           data-en="Hybrid memory: adaptive chunking, FTS5 (BM25) and Nomic vectors fused with Reciprocal Rank Fusion on <code>1/(60+rank)</code>. Each indexing creates a version; old ones stay searchable and conflicts are declared, not silently resolved."></p>
+      </div>
+    </article>
+    <article class="expert reveal">
+      <img src="assets/img/darkroom.jpg" width="512" height="512" loading="lazy" alt="Luce rossa in una camera oscura" data-alt-it="Luce rossa in una camera oscura" data-alt-en="Red light in a darkroom">
+      <div>
+        <h3>Image · FLUX.2 [klein] 4B</h3>
+        <p class="mono small">:8084 shim one-shot (sd-cli) · FLUX.2 klein 4B Q4_0 · CUDA su Orin · :8083 SD1.5 fallback</p>
+        <div class="bar"><span style="--pct:88%"></span><em>71-75 s a 4 passi · 180 s a 20 passi</em></div>
+        <p data-it="Nessun fallback testuale: <code>kind=image</code> finisce qui o il task fallisce con un motivo dichiarato. Lo shim lancia <code>sd-cli</code> come processo nuovo per ogni task, perché sd-server residente con FLUX tratteneva 4,1-5,3 GB e alla terza generazione consecutiva falliva. I PNG finiscono in <code>data/generated/</code>; a Pi arrivano percorso, byte e sha256, mai base64."
+           data-en="No textual fallback: <code>kind=image</code> lands here or the task fails with a declared reason. The shim launches <code>sd-cli</code> as a new process per task, because a resident sd-server with FLUX kept 4.1-5.3 GB and failed on the third consecutive generation. PNGs land in <code>data/generated/</code>; Pi receives path, bytes and sha256, never base64.">Nessun fallback testuale: <code>kind=image</code> finisce qui o il task fallisce con un motivo dichiarato. Lo shim lancia <code>sd-cli</code> come processo nuovo per ogni task, perché sd-server residente con FLUX tratteneva 4,1-5,3 GB e alla terza generazione consecutiva falliva. I PNG finiscono in <code>data/generated/</code>; a Pi arrivano percorso, byte e sha256, mai base64.</p>
+      </div>
+    </article>
+    <article class="expert reveal">
+      <img src="assets/img/hero-lighthouse-wide.jpg" width="768" height="448" loading="lazy" alt="Un faro su una falesia buia illuminato di notte" data-alt-it="Un faro su una falesia buia illuminato di notte" data-alt-en="A lighthouse on a dark cliff lit at night">
+      <div>
+        <h3 data-it="Model Manager e swap" data-en="Model Manager and swapping">Model Manager e swap</h3>
+        <p class="mono small">llama-swap v275 · 8 profili · ttl 600 s</p>
+        <div class="bar"><span style="--pct:45%"></span><em>4,4 s caldo · 36,4 s freddo</em></div>
+        <p data-it="Modelli dichiarati ma non scaricati risultano <code>installed: false</code>: il Core rifiuta il task invece di fingere. LFM2.5-8B (3,7 GB) e un altro generativo non convivono: 1,73 GB liberi contro 4,48 GB con MiniCPM5-2B."
+           data-en="Declared but not downloaded models come out as <code>installed: false</code>: the Core refuses the task instead of pretending. LFM2.5-8B (3.7 GB) and another generative model cannot coexist: 1.73 GB free versus 4.48 GB with MiniCPM5-2B."></p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ================================================== CON / SENZA KOVARA -->
+<section id="con-kovara" class="band">
+  <div class="band-head">
+    <h2 data-it="Con KOVARA, senza KOVARA" data-en="With KOVARA, without KOVARA">Con KOVARA, senza KOVARA</h2>
+    <p data-it="Stesso portatile, stesso Pi Agent, stesso prompt, stesso file GGUF. Tutte le righe qui sotto sono state eseguite il 27-11-2026 su questo nodo. La domanda non era &quot;KOVARA e' meglio?&quot; ma &quot;cosa posso fare che senza non posso fare, e quanto costa&quot;: la risposta e' di <b>capacita</b>, non di intelligenza."
+       data-en="Same laptop, same Pi Agent, same prompt, same GGUF file. Every line below was run on this node on 2026-11-27. The question was not &quot;is KOVARA better?&quot; but &quot;what can I do that I cannot do without it, and what does it cost&quot;: the answer is about <b>capability</b>, not intelligence.">Stesso portatile, stesso Pi Agent, stesso prompt, stesso file GGUF. Tutte le righe qui sotto sono state eseguite il 27-11-2026 su questo nodo. La domanda non era &quot;KOVARA e' meglio?&quot; ma &quot;cosa posso fare che senza non posso fare, e quanto costa&quot;: la risposta e' di <b>capacita</b>, non di intelligenza.</p>
+  </div>
+
+  <div class="card-grid">
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/road-light.jpg" width="512" height="512" loading="lazy" alt="Una strada illuminata di notte"></div>
+      <h3 data-it="Qua non gira; li' si'" data-en="Cannot run here; runs there">Qua non gira; la' si'</h3>
+      <p data-it="Questo portatile: 1 CPU, 1934 MB di RAM totali, 641 MB disponibili, nessun GPU utilizzabile. Qui non parte né stable-diffusion né FLUX.2 (2,46 GB di pesi + text encoder Qwen3-4B da 1,67 GB + VAE 168 MB). Con KOVARA la stessa sessione ha prodotto <b>42 immagini e 10 GIF</b> su una Jetson da 10-12 W, con seed, passi, CFG, tempi e sha256 di ogni file."
+         data-en="This laptop: 1 CPU, 1934 MB total RAM, 641 MB available, no usable GPU. Neither stable-diffusion nor FLUX.2 start here (2.46 GB of weights plus a 1.67 GB Qwen3-4B text encoder plus a 168 MB VAE). With KOVARA the same session produced <b>42 images and 10 GIFs</b> on a 10-12 W Jetson, with seed, steps, CFG, timings and sha256 of every file.">Questo portatile: 1 CPU, 1934 MB di RAM totali, 641 MB disponibili, nessun GPU utilizzabile. Qui non parte né stable-diffusion né FLUX.2 (2,46 GB di pesi + text encoder Qwen3-4B da 1,67 GB + VAE 168 MB). Con KOVARA la stessa sessione ha prodotto <b>42 immagini e 10 GIF</b> su una Jetson da 10-12 W, con seed, passi, CFG, tempi e sha256 di ogni file.</p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/document-scan.jpg" width="512" height="512" loading="lazy" alt="Un documento illuminato con una luce radente"></div>
+      <h3 data-it="Specialisti a chiamata, non un modello solo" data-en="Specialists on call, not one model only">Specialisti a chiamata, non un modello solo</h3>
+      <p data-it="Pi da solo parla con un modello (<code>qwen3.8-flash-next-iq3_xxs</code>, contesto 204.800 token). KOVARA espone <b>8 profili</b> su llama-swap e li carica uno alla volta. Misurato sullo stesso screenshot: OCR MiniCPM-OCR-1.0 in <b>24,6 s</b>, lo stesso contenuto all'esperto visione in <b>67,2 s</b>. La scelta la dichiara il Router con i motivi: <code>kind=web -&gt; webreader</code>, <code>general</code> escluso perche' non accetta immagini."
+         data-en="Pi alone talks to one model (<code>qwen3.8-flash-next-iq3_xxs</code>, 204,800 token context). KOVARA exposes <b>8 profiles</b> on llama-swap and loads them one at a time. Measured on the same screenshot: OCR MiniCPM-OCR-1.0 in <b>24.6 s</b>, the same content to the vision expert in <b>67.2 s</b>. The Router states the choice with reasons: <code>kind=web -&gt; webreader</code>, <code>general</code> excluded because it does not accept images.">Pi da solo parla con un modello (<code>qwen3.8-flash-next-iq3_xxs</code>, contesto 204.800 token). KOVARA espone <b>8 profili</b> su llama-swap e li carica uno alla volta. Misurato sullo stesso screenshot: OCR MiniCPM-OCR-1.0 in <b>24,6 s</b>, lo stesso contenuto all'esperto visione in <b>67,2 s</b>. La scelta la dichiara il Router con i motivi: <code>kind=web -&gt; webreader</code>, <code>general</code> escluso perche' non accetta immagini.</p>
+    </article>
+    <article class="card reveal">
+      <div class="card-img"><img src="assets/img/memory-prints.jpg" width="512" height="512" loading="lazy" alt="Fotografie impilate come schede di archivio"></div>
+      <h3 data-it="Memoria che passa da una sessione all'altra" data-en="Memory that carries across sessions">Memoria che passa da una sessione all'altra</h3>
+      <p data-it="Le sessioni di Pi non condividono una memoria semantica propria. <code>kovara_memory_store</code> indicizza un documento come <b>nuova versione</b> (misurato: 4 chunk, vettori a 768 dimensioni) e <code>kovara_memory_search</code> lo richiama con FTS5 esatto + vettori, dichiarando il <code>mode</code> usato e marcando &quot;superata" la versione precedente invece di sovrascriverla."
+         data-en="Pi sessions do not share a semantic memory of their own. <code>kovara_memory_store</code> indexes a document as a <b>new version</b> (measured: 4 chunks, 768-dimension vectors) and <code>kovara_memory_search</code> retrieves it with exact FTS5 + vectors, declaring the <code>mode</code> actually used and marking the previous version as superseded instead of overwriting it.">Le sessioni di Pi non condividono una memoria semantica propria. <code>kovara_memory_store</code> indicizza un documento come <b>nuova versione</b> (misurato: 4 chunk, vettori a 768 dimensioni) e <code>kovara_memory_search</code> lo richiama con FTS5 esatto + vettori, dichiarando il <code>mode</code> usato e marcando &quot;superata&quot; la versione precedente invece di sovrascriverla.</p>
+    </article>
+  </div>
+
+  <table class="tab reveal">
+    <thead>
+      <tr><th data-it="stessa richiesta, due strade" data-en="same request, two paths">stessa richiesta, due strade</th><th data-it="tempo misurato" data-en="measured time">tempo misurato</th><th data-it="cosa torna" data-en="what comes back">cosa torna</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>curl</code> diretto a llama-swap (:8080, MiniCPM5-2B)</td><td>16,1 s e 16,3 s a modello caldo; 20,5 s la prima chiamata (swap)</td><td data-it="300 token di uscita, tutti in <code>reasoning_content</code>, <code>content</code> vuoto: nessuna risposta utilizzabile" data-en="300 output tokens, all in <code>reasoning_content</code>, <code>content</code> empty: no usable answer">300 token di uscita, tutti in <code>reasoning_content</code>, <code>content</code> vuoto: nessuna risposta utilizzabile</td></tr>
+      <tr><td><code>kovara_run_task</code> <code>kind=code</code> (stesso GGUF, <code>max_tokens 300</code>)</td><td>11,6 s dichiarati dal Core</td><td data-it="217 token, <code>content</code> pieno e codice sintatticamente valido" data-en="217 tokens, full <code>content</code> and syntactically valid code">217 token, <code>content</code> pieno e codice sintatticamente valido</td></tr>
+    </tbody>
+  </table>
+  <p class="note mono" data-it="Cosa non ho misurato e va detto: il giro completo (estensione -&gt; HTTPS -&gt; coda del Core -&gt; Router -&gt; inferenza -&gt; ritorno) e' piu' lungo dei 11,6 s dichiarati dal Core, perche' il Core conta la propria inferenza. End-to-end dallo strumento non l'ho cronometrato."
+     data-en="What I did not measure, and it must be said: the full round trip (extension -&gt; HTTPS -&gt; Core queue -&gt; Router -&gt; inference -&gt; back) is longer than the 11.6 s the Core reports, because the Core counts its own inference. I never timed the end-to-end tool call.">Cosa non ho misurato e va detto: il giro completo (estensione -&gt; HTTPS -&gt; coda del Core -&gt; Router -&gt; inferenza -&gt; ritorno) e' piu' lungo dei 11,6 s dichiarati dal Core, perche' il Core conta la propria inferenza. End-to-end dallo strumento non l'ho cronometrato.</p>
+
+  <p data-it="Costo marginale reale della parte immagine: 529,0 s di inferenza per 16 keyframe a 12,0 W di assorbimento misurato = <b>1,76 Wh</b>. A 0,25 €/kWh sono 0,0004 € per quei 16 file; 1000 immagini costerebbero 0,11 kWh e 0,03 €. Chiavi API: 0. Chiamate cloud: 0."
+     data-en="Actual marginal cost of the image work: 529.0 s of inference for 16 keyframes at a measured 12.0 W draw = <b>1.76 Wh</b>. At 0.25 €/kWh that is €0.0004 for those 16 files; 1000 images would cost 0.11 kWh and €0.03. API keys: 0. Cloud calls: 0.">Costo marginale reale della parte immagine: 529,0 s di inferenza per 16 keyframe a 12,0 W di assorbimento misurato = <b>1,76 Wh</b>. A 0,25 €/kWh sono 0,0004 € per quei 16 file; 1000 immagini costerebbero 0,11 kWh e 0,03 €. Chiavi API: 0. Chiamate cloud: 0.</p>
+
+  <h3 class="sub" data-it="Cosa KOVARA non aggiunge" data-en="What KOVARA does not add">Cosa KOVARA non aggiunge</h3>
+  <ul class="limits">
+    <li data-it="Non rende Pi piu' intelligente: il modello del coordinatore ha 204.800 token di contesto e legge le immagini meglio degli esperti visione. In questa sessione la lettura di layout e contrasto e' rimasta a Pi (misure CSS 7,6-16,2:1), perche' l'esperto web dichiarava problemi poi smentiti." data-en="It does not make Pi smarter: the coordinator model has 204,800 token context and reads images better than the vision experts. In this session layout and contrast reading stayed with Pi (CSS measurements 7.6-16.2:1), because the web expert claimed problems that measurements then refuted.">Non rende Pi piu' intelligente: il modello del coordinatore ha 204.800 token di contesto e legge le immagini meglio degli esperti visione. In questa sessione la lettura di layout e contrasto e' rimasta a Pi (misure CSS 7,6-16,2:1), perche' l'esperto web dichiarava problemi poi smentiti.</li>
+    <li data-it="L'output va eseguito e verificato altrove. Misurato oggi: il codice tornato passava <code>ast.parse</code> ma eseguendolo <code>mediana([3,1,2])</code> dava <code>None</code> (import mancante nascosto da un <code>except Exception</code>)." data-en="The output must be executed and verified elsewhere. Measured today: the returned code passed <code>ast.parse</code> but running it gave <code>mediana([3,1,2]) = None</code> (missing import hidden by an <code>except Exception</code>).">L'output va eseguito e verificato altrove. Misurato oggi: il codice tornato passava <code>ast.parse</code> ma eseguendolo <code>mediana([3,1,2])</code> dava <code>None</code> (import mancante nascosto da un <code>except Exception</code>).</li>
+    <li data-it="Contesto degli esperti piccoli: 8192 token. Con prompt lunghi MiniCPM5-2B brucia il budget in <code>reasoning_content</code>: successo due volte in questa sessione, la call raw ha reso <code>content</code> vuoto." data-en="Small experts have 8192 token context. With long prompts MiniCPM5-2B burns the budget in <code>reasoning_content</code>: it happened twice in this session, and the raw call returned empty <code>content</code>.">Contesto degli esperti piccoli: 8192 token. Con prompt lunghi MiniCPM5-2B brucia il budget in <code>reasoning_content</code>: successo due volte in questa sessione, la call raw ha reso <code>content</code> vuoto.</li>
+    <li data-it="Sulle immagini scure l'esperto web ha risposto &quot;troppo scuro&quot; su 10 fotogrammi su 10 e &quot;si&quot' a ogni domanda di controllo. E' diventato utile solo dopo la correzione numerica della luminanza (copie in <code>build/qc/</code>)." data-en="On dark images the web expert answered &quot;too dark&quot; on 10 of 10 frames and &quot;yes&quot; to every control question. It became useful only after numeric luminance correction (copies in <code>build/qc/</code>).">Sulle immagini scure l'esperto web ha risposto &quot;troppo scuro&quot; su 10 fotogrammi su 10 e &quot;si&quot' a ogni domanda di controllo. E' diventato utile solo dopo la correzione numerica della luminanza (copie in <code>build/qc/</code>).</li>
+    <li data-it="Nessun parallelo: un worker per host e un modello generativo alla volta. Due task pesanti si sommano nel tempo, non si dividono." data-en="No parallelism: one worker per host and one generative model at a time. Two heavy tasks add up in time, they do not split.">Nessun parallelo: un worker per host e un modello generativo alla volta. Due task pesanti si sommano nel tempo, non si dividono.</li>
+    <li data-it="Non e' un API pubblica: <code>POST /tasks</code> dal portatile senza chiave risponde 401 (e dopo qualche tentativi 429). La via normale restano gli strumenti dell'estensione." data-en="It is not a public API: <code>POST /tasks</code> from the laptop without a key answers 401 (and 429 after a few attempts). The normal path stays the extension tools.">Non e' un API pubblica: <code>POST /tasks</code> dal portatile senza chiave risponde 401 (e dopo qualche tentativi 429). La via normale restano gli strumenti dell'estensione.</li>
+  </ul>
+
+  <h3 class="sub" data-it="Conviene? lavoro per lavoro" data-en="Worth it? job by job">Conviene? lavoro per lavoro</h3>
+  <table class="tab reveal">
+    <thead>
+      <tr><th data-it="lavoro" data-en="job">lavoro</th><th data-it="conviene" data-en="worth it">conviene</th><th data-it="perche', misurato" data-en="why, measured">perche', misurato</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>generare immagini</td><td class="mono ok">SI'</td><td data-it="62 task <code>image</code> nelle 6 sessioni di questo lavoro. Sul portatile ne avresti fatti 0: 1 CPU, 641 MB liberi, nessun GPU" data-en="62 <code>image</code> tasks across the 6 sessions of this work. On the laptop you could have done 0: 1 CPU, 641 MB free, no GPU">62 task <code>image</code> nelle 6 sessioni di questo lavoro. Sul portatile ne avresti fatti 0: 1 CPU, 641 MB liberi, nessun GPU</td></tr>
+      <tr><td>leggere screenshot e documenti</td><td class="mono ok">SI'</td><td data-it="23 task <code>web</code> + 1 <code>ocr</code>: 24,6 s contro 67,2 s sullo stesso file. Solo su immagini schiarite: sui frame bui l'esperto ha detto &quot;troppo scuro&quot; 10 volte su 10" data-en="23 <code>web</code> tasks + 1 <code>ocr</code>: 24.6 s against 67.2 s on the same file. Only on brightened images: on dark frames the expert said &quot;too dark&quot; 10 times out of 10">23 task <code>web</code> + 1 <code>ocr</code>: 24,6 s contro 67,2 s sullo stesso file. Solo su immagini schiarite: sui frame bui l'esperto ha detto &quot;troppo scuro&quot; 10 volte su 10</td></tr>
+      <tr><td>memoria fra sessioni</td><td class="mono ok">SI'</td><td data-it="FTS5 esatto + vettori a 768 dimensioni, versioni non sovrascritte. Pi da solo non ha una memoria sua: qui ci sono 1212 chunk su 45 documenti" data-en="Exact FTS5 + 768-dimension vectors, versions never overwritten. Pi alone has no memory of its own: here there are 1212 chunks over 45 documents">FTS5 esatto + vettori a 768 dimensioni, versioni non sovrascritte. Pi da solo non ha una memoria sua: qui ci sono 1212 chunk su 45 documenti</td></tr>
+      <tr><td>codice e ragionamento</td><td class="mono ko">NO</td><td data-it="usa Pi: il modello del coordinatore ha contesto 204.800 token, gli esperti piccoli 8192. Nelle 6 sessioni 17 task <code>code</code> + 3 <code>coder</code>, e l'output andava verificato lo stesso" data-en="use Pi: the coordinator model has 204,800 token context, the small experts 8192. Across the 6 sessions there were 17 <code>code</code> + 3 <code>coder</code> tasks, and the output still needed verification">usa Pi: il modello del coordinatore ha contesto 204.800 token, gli esperti piccoli 8192. Nelle 6 sessioni 17 task <code>code</code> + 3 <code>coder</code>, e l'output andava verificato lo stesso</td></tr>
+      <tr><td>velocita'</td><td class="mono pari">PARI</td><td data-it="16,1-16,3 s la via diretta (con <code>content</code> vuoto) contro 11,6 s dichiarati dal Core: lo stesso modello non diventa piu' veloce. Il giro completo e' piu' lungo e non l'ho misurato" data-en="16.1-16.3 s the direct path (with empty <code>content</code>) against the 11.6 s the Core reports: the same model does not get faster. The full round trip is longer and I did not measure it">16,1-16,3 s la via diretta (con <code>content</code> vuoto) contro 11,6 s dichiarati dal Core: lo stesso modello non diventa piu' veloce. Il giro completo e' piu' lungo e non l'ho misurato</td></tr>
+      <tr><td>parallelo e throughput</td><td class="mono ko">NO</td><td data-it="1 worker per host, un modello generativo alla volta: due task pesanti si sommano nel tempo, non si dividono" data-en="one worker per host, one generative model at a time: two heavy tasks add up in time, they do not split">1 worker per host, un modello generativo alla volta: due task pesanti si sommano nel tempo, non si dividono</td></tr>
+    </tbody>
+  </table>
+
+  <div class="verdetto reveal">
+    <p data-it="Il motivo strutturale: il cervello di Pi gira sul GMKtec da 64 GB. La Jetson &egrave; l'unica board con GPU in casa e, senza KOVARA, per l'agente sarebbe inutilizzabile: non c'e' un modo per dirle &quot;carica MiniCPM-V per questa immagine, poi stable-diffusion per questa scena, poi scaricalo&quot;. KOVARA e' quel modo, con la verifica del modello realmente servito." 
+       data-en="The structural reason: Pi's brain runs on the 64 GB GMKtec. The Jetson is the only board with a GPU in this house and, without KOVARA, the agent could not use it: there is no way to tell it &quot;load MiniCPM-V for this image, then stable-diffusion for this scene, then unload it&quot;. KOVARA is that way, with the check on which model was actually served.">Il motivo strutturale: il cervello di Pi gira sul GMKtec da 64 GB. La Jetson &egrave; l'unica board con GPU in casa e, senza KOVARA, per l'agente sarebbe inutilizzabile: non c'e' un modo per dirle &quot;carica MiniCPM-V per questa immagine, poi stable-diffusion per questa scena, poi scaricalo&quot;. KOVARA e' quel modo, con la verifica del modello realmente servito.</p>
+    <p class="verdetto-riga" data-it="In una riga: si', perche' e' l'unico modo in cui il portatile usa la Jetson (8 profili GGUF a swap, stable-diffusion, Nomic e OCR, a 1,76 Wh per 16 immagini e zero chiavi API). No, se cercavi risposte piu' intelligenti: quelle le da' il modello del coordinatore."
+       data-en="In one line: yes, because it is the only way the laptop uses the Jetson (8 GGUF profiles with swap, stable-diffusion, Nomic and OCR, at 1.76 Wh for 16 images and zero API keys). No, if you were after smarter answers: those come from the coordinator model.">In una riga: si', perche' e' l'unico modo in cui il portatile usa la Jetson (8 profili GGUF a swap, stable-diffusion, Nomic e OCR, a 1,76 Wh per 16 immagini e zero chiavi API). No, se cercavi risposte piu' intelligenti: quelle le da' il modello del coordinatore.</p>
+  </div>
+
+  <p class="note mono" data-it="Da dove viene la colonna &quot;perche', misurato&quot;: <code>python3 build/conta_uso_sessioni.py --cartella .../--home-marco-test--</code> conta i record dei file di sessione. Sulle 6 sessioni di questo lavoro: <b>254 chiamate <code>kovara_run_task</code></b>, di cui (dove il <code>kind</code> e' leggibile nel record) 62 <code>image</code>, 23 <code>web</code>, 18 <code>general</code>, 17 <code>code</code>, 3 <code>vision</code>, 3 <code>coder</code>, 1 <code>ocr</code>. piu' altre 138 chiamate di controllo (36 <code>model_status</code>, 26 <code>select_expert</code>, 26 <code>memory_search</code>, 26 <code>memory_store</code>, 24 <code>health_check</code>)."
+     data-en="Where the &quot;why, measured&quot; column comes from: <code>python3 build/conta_uso_sessioni.py --cartella .../--home-marco-test--</code> counts records in the session files. Over the 6 sessions of this work: <b>254 <code>kovara_run_task</code> calls</b>, of which (where the record carries a readable <code>kind</code>) 62 <code>image</code>, 23 <code>web</code>, 18 <code>general</code>, 17 <code>code</code>, 3 <code>vision</code>, 3 <code>coder</code>, 1 <code>ocr</code>, plus 138 control calls (36 <code>model_status</code>, 26 <code>select_expert</code>, 26 <code>memory_search</code>, 26 <code>memory_store</code>, 24 <code>health_check</code>).">Da dove viene la colonna &quot;perche', misurato&quot;: <code>python3 build/conta_uso_sessioni.py --cartella .../--home-marco-test--</code> conta i record dei file di sessione. Sulle 6 sessioni di questo lavoro: <b>254 chiamate <code>kovara_run_task</code></b>, di cui (dove il <code>kind</code> e' leggibile nel record) 62 <code>image</code>, 23 <code>web</code>, 18 <code>general</code>, 17 <code>code</code>, 3 <code>vision</code>, 3 <code>coder</code>, 1 <code>ocr</code>. piu' altre 138 chiamate di controllo (36 <code>model_status</code>, 26 <code>select_expert</code>, 26 <code>memory_search</code>, 26 <code>memory_store</code>, 24 <code>health_check</code>).</p>
+
+  <p class="note mono" data-it="Per ripetere le misure di questa sezione: <code>python3 build/confronto_percorsi.py</code> (prompt fisso, tempo reale della via diretta misurato con <code>time.perf_counter</code>, analisi statica del codice restituito senza eseguirlo), <code>curl -s http://192.168.1.24:8080/v1/models</code> per i profili (8 id) e, nel repo del Core, <code>scripts/benchmark_experts.py</code> per tok/s, swap, RSS e assorbimento."
+     data-en="To repeat the measurements of this section: <code>python3 build/confronto_percorsi.py</code> (fixed prompt, real wall time of the direct path measured with <code>time.perf_counter</code>, static analysis of the returned code without executing it), <code>curl -s http://192.168.1.24:8080/v1/models</code> for the profiles (8 ids) and, in the Core repository, <code>scripts/benchmark_experts.py</code> for tok/s, swap, RSS and power draw.">Per ripetere le misure di questa sezione: <code>python3 build/confronto_percorsi.py</code> (prompt fisso, tempo reale della via diretta misurato con <code>time.perf_counter</code>, analisi statica del codice restituito senza eseguirlo), <code>curl -s http://192.168.1.24:8080/v1/models</code> per i profili (8 id) e, nel repo del Core, <code>scripts/benchmark_experts.py</code> per tok/s, swap, RSS e assorbimento.</p>
+</section>
+
+<!-- ================================================== NUMERI -->
+<section id="numeri" class="band">
+  <div class="band-head">
+    <h2 data-it="Numeri misurati" data-en="Measured numbers">Numeri misurati</h2>
+    <p class="mono" data-it="Snapshot 2026-11-26 · ogni riga ha un comando di verifica in <code>docs/MEASURED.md</code>"
+       data-en="Snapshot 2026-11-26 · every line has a verification command in <code>docs/MEASURED.md</code>"></p>
+  </div>
+  <div class="stats">
+    <div class="stat reveal"><b>4</b><span data-it="nodi in LAN: GMKtec, portatile, Raspberry, Jetson" data-en="LAN nodes: GMKtec, laptop, Raspberry, Jetson">nodi in LAN: GMKtec, portatile, Raspberry, Jetson</span></div>
+    <div class="stat reveal"><b>204.800</b><span data-it="token di contesto del modello coordinatore" data-en="context tokens of the coordinator model">token di contesto del modello coordinatore</span></div>
+    <div class="stat reveal"><b>137</b><span data-it="test pytest sul nodo Core" data-en="pytest tests on the Core node">test pytest sul nodo Core</span></div>
+    <div class="stat reveal"><b>16/16</b><span data-it="criteri di completamento chiusi" data-en="completion criteria closed">criteri di completamento chiusi</span></div>
+    <div class="stat reveal"><b>5/5</b><span data-it="tool calling MiniCPM5-2B eseguito" data-en="MiniCPM5-2B tool calling executed">tool calling MiniCPM5-2B eseguito</span></div>
+    <div class="stat reveal"><b>34×</b><span data-it="CUDA vs CPU nella generazione immagine" data-en="CUDA vs CPU in image generation">CUDA vs CPU nella generazione immagine</span></div>
+    <div class="stat reveal"><b>949 MB</b><span data-it="RAM totale del nodo che orchestra" data-en="total RAM of the orchestrating node">RAM totale del nodo che orchestra</span></div>
+    <div class="stat reveal"><b>8</b><span data-it="profili GGUF esposti da llama-swap (/v1/models)" data-en="GGUF profiles exposed by llama-swap (/v1/models)">profili GGUF esposti da llama-swap (/v1/models)</span></div>
+    <div class="stat reveal"><b>1212</b><span data-it="chunk in memoria (45 documenti)" data-en="memory chunks (45 documents)">chunk in memoria (45 documenti)</span></div>
+    <div class="stat reveal"><b>10-12 W</b><span data-it="assorbimento di picco della Jetson" data-en="Jetson peak power draw">assorbimento di picco della Jetson</span></div>
+    <div class="stat reveal"><b>44/44</b><span data-it="verifiche dashboard con task reale" data-en="dashboard checks with a real task">verifiche dashboard con task reale</span></div>
+    <div class="stat reveal"><b>31/31</b><span data-it="file ripristinati dal backup" data-en="files restored from backup">file ripristinati dal backup</span></div>
+    <div class="stat reveal"><b>0</b><span data-it="errori HTTP su 57 richieste di benchmark" data-en="HTTP errors over 57 benchmark requests">errori HTTP su 57 richieste di benchmark</span></div>
+    <div class="stat reveal"><b>~65 MB</b><span data-it="RSS del processo Core" data-en="Core process RSS">RSS del processo Core</span></div>
+  </div>
+</section>
+
+<!-- ================================================== LIMITI -->
+<section id="limiti" class="band alt">
+  <div class="band-head">
+    <h2 data-it="Limiti dichiarati" data-en="Declared limits">Limiti dichiarati</h2>
+    <p data-it="Nessuna di queste righe è nascosta in un changelog: è la parte che rende il progetto utile a chi lo replica."
+       data-en="None of these lines is hidden in a changelog. They are what makes the project useful to anyone copying it.">Nessuna di queste righe è nascosta in un changelog: è la parte che rende il progetto utile a chi lo replica.</p>
+  </div>
+  <ul class="limits">
+    <li data-it="Un solo processo, un solo worker per host: la scalabilità orizzontale non è prevista." data-en="One process, one worker per host: horizontal scaling is not planned.">Un solo processo, un solo worker per host: la scalabilità orizzontale non è prevista.</li>
+    <li data-it="Un modello generativo per volta sulla Jetson: il lock di host blocca due esperti generativi in parallelo." data-en="One generative model at a time on the Jetson: the host lock blocks two generative experts in parallel.">Un modello generativo per volta sulla Jetson: il lock di host blocca due esperti generativi in parallelo.</li>
+    <li data-it="Il primo task verso un modello non caricato paga lo swap: 7,5-11,7 s (e fino a 36,4 s a file freddo)." data-en="The first task toward a model that is not loaded pays the swap: 7.5-11.7 s (up to 36.4 s with a cold file).">Il primo task verso un modello non caricato paga lo swap: 7,5-11,7 s (e fino a 36,4 s a file freddo).</li>
+    <li data-it="Tool calling di LFM2.5-8B-A1B: 1 prova su 5, il modello esaurisce il budget in <code>reasoning_content</code>. Per questo General è MiniCPM5-2B." data-en="Tool calling on LFM2.5-8B-A1B: 1 out of 5, the model burns the budget in <code>reasoning_content</code>. That is why General is MiniCPM5-2B."></li>
+    <li data-it="TTFT non misurato nei task live (nessuno streaming): esiste solo nei benchmark." data-en="TTFT is not measured in live tasks (no streaming): it exists only in the benchmarks.">TTFT non misurato nei task live (nessuno streaming): esiste solo nei benchmark.</li>
+    <li data-it="Certificato TLS self-signed e revoche JWT in memoria: un riavvio le perde, un token resta valido 900 s." data-en="Self-signed TLS certificate and in-memory JWT revocations: a restart loses them, a token stays valid for 900 s.">Certificato TLS self-signed e revoche JWT in memoria: un riavvio le perde, un token resta valido 900 s.</li>
+    <li data-it="La memoria non apprende da sola: si indicizza solo ciò che l'operatore manda." data-en="The memory does not learn by itself: only what the operator sends gets indexed.">La memoria non apprende da sola: si indicizza solo ciò che l'operatore manda.</li>
+    <li data-it="Gli esperti non hanno shell né accesso ai file: restituiscono solo testo strutturato (o PNG)." data-en="Experts have no shell and no file access: they return structured text only (or PNG).">Gli esperti non hanno shell né accesso ai file: restituiscono solo testo strutturato (o PNG).</li>
+    <li data-it="Il ResourceMonitor misura l'host del Core; sulla Jetson le misure sono prese a mano via SSH, senza monitoraggio continuo." data-en="ResourceMonitor measures the Core host; on the Jetson measurements are taken by hand over SSH, with no continuous monitoring.">Il ResourceMonitor misura l'host del Core; sulla Jetson le misure sono prese a mano via SSH, senza monitoraggio continuo.</li>
+  </ul>
+</section>
+
+<!-- ================================================== REPLICA -->
+<section id="replica" class="band">
+  <div class="band-head">
+    <h2 data-it="Come replicarlo" data-en="How to reproduce it">Come replicarlo</h2>
+  </div>
+  <div class="repro">
+    <div class="reveal">
+      <h3 data-it="1 · Nodo Core (Raspberry Pi)" data-en="1 · Core node (Raspberry Pi)">1 · Nodo Core (Raspberry Pi)</h3>
+<pre class="mono">cd KOVARA
+python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt
+python scripts/make_tls_cert.py            # certificato LAN EC P-256
+.venv/bin/python scripts/core_launcher.py  # uvicorn + TLS :8082
+.venv/bin/python -m pytest -q              # 137 passed
+</pre>
+    </div>
+    <div class="reveal">
+      <h3 data-it="2 · Nodo esperti (Jetson Orin Nano)" data-en="2 · Expert node (Jetson Orin Nano)">2 · Nodo esperti (Jetson Orin Nano)</h3>
+<pre class="mono">scripts/jetson_prepare_expert.sh       # llama.cpp + modelli GGUF
+scripts/jetson_migrate_to_llama_swap.sh  # llama-swap v275, swap.yaml
+scripts/jetson_build_sd_cuda.sh          # stable-diffusion.cpp senza CUTLASS
+scripts/jetson_install_sd_server.sh   # :8083 + systemd jetson-sd-server.service (SD1.5)
+scripts/jetson_install_flux2_klein.sh # pesi FLUX.2 klein 4B + text encoder + VAE
+scripts/jetson_flux_shim.py           # :8084, shim one-shot di sd-cli (kovara-flux-shim.service)</pre>
+    </div>
+    <div class="reveal">
+      <h3 data-it="3 · Un task immagine (quello che genera le clip)" data-en="3 · An image task (the one that makes the clips)">3 · Un task immagine (quello che genera le clip)</h3>
+<pre class="mono">POST /tasks {
+  "kind": "image",
+  "prompt": "photoreal ... dev board ... six glowing bulbs on a wooden desk ...",
+  "negative_prompt": "text, letters, watermark, logo, cartoon",
+  "width": 512, "height": 512, "steps": 4, "cfg_scale": 1.0,
+  "seed": 4603, "count": 1
+}
+# -> data/generated/&lt;task&gt;-0.png  (path, bytes, sha256 nel risultato)
+# FLUX.2: 4 passi / cfg 1,0 = 71-75 s misurati; 20 passi / cfg 6,0 (default del Core) = 180 s</pre>
+      <p data-it="Poi, sul nodo del coordinatore:" data-en="Then, on the coordinator node:">Poi, sul nodo del coordinatore:</p>
+<pre class="mono">python3 build/optimize_frames.py        # misura i keyframe, corregge la luminanza, comprime
+python3 build/make_clips.py             # monta tutte le clip
+python3 build/make_clips.py --only board --lato 260 --fps 7 --colori 128 --suffix=-web</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================== FINE -->
+<section id="fine" class="band closing">
+  <p class="closing-line" data-it="Non è il modello più grande: è il sistema che sa quale modello piccolo usare, e lo dimostra con la misura."
+     data-en="It is not the biggest model: it is the system that knows which small model to use — and proves it with a measurement.">Non è il modello più grande: è il sistema che sa quale modello piccolo usare, e lo dimostra con la misura.</p>
+  <div class="credits mono">
+    <p data-it="Foto e clip: generate dall'esperto <code>image</code> di KOVARA su Jetson Orin Nano — le quattro clip del 26-27/11 con stable-diffusion.cpp SD1.5 (<code>:8083</code>) e «La board al lavoro» del 28/11 con FLUX.2 [klein] 4B Q4_0 (<code>:8084</code>) — e montate da <code>build/make_clips.py</code>. Prompt, seed, passi, CFG, tempi e sha256 in <code>build/prompts.md</code>."
+       data-en="Photos and clips: generated by KOVARA's <code>image</code> expert on a Jetson Orin Nano — the four clips of 26-27 Nov from stable-diffusion.cpp SD1.5 (<code>:8083</code>) and “The board at work” of 28 Nov from FLUX.2 [klein] 4B Q4_0 (<code>:8084</code>) — assembled by <code>build/make_clips.py</code>. Prompts, seeds, steps, CFG, timings and sha256 in <code>build/prompts.md</code>.">Foto e clip: generate dall'esperto <code>image</code> di KOVARA su Jetson Orin Nano — le quattro clip del 26-27/11 con stable-diffusion.cpp SD1.5 (<code>:8083</code>) e «La board al lavoro» del 28/11 con FLUX.2 [klein] 4B Q4_0 (<code>:8084</code>) — e montate da <code>build/make_clips.py</code>. Prompt, seed, passi, CFG, tempi e sha256 in <code>build/prompts.md</code>.</p>
+    <p data-it="Bozze di copy proposte dall'esperto <code>general</code> di KOVARA durante la preparazione di questa pagina, poi riscritte dal coordinatore."
+       data-en="Copy drafts proposed by KOVARA's <code>general</code> expert while preparing this page, then rewritten by the coordinator."></p>
+    <p data-it="Pagina e script scritti da Pi Agent sulla LAN, senza alcun servizio di cloud." data-en="Page and scripts written by Pi Agent on the LAN, with no cloud service.">Pagina e script scritti da Pi Agent sulla LAN, senza alcun servizio di cloud.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <span class="mono">KOVARA v1.0.0 · <span data-it="chiuso il 2026-11-25, Core ancora attivo" data-en="closed 2026-11-25, Core still running">chiuso il 2026-11-25, Core ancora attivo</span></span>
+  <span class="mono"><a href="docs/ARCHITECTURE.md" data-it="Architettura" data-en="Architecture">Architettura</a> · <a href="docs/BENCHMARK.md" data-it="Benchmark" data-en="Benchmark">Benchmark</a> · <a href="README.md" data-it="README" data-en="README">README</a></span>
+</footer>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>

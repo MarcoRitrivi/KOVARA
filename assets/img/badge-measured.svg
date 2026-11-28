@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="158" height="28" viewBox="0 0 158 28" role="img" aria-label="numbers measured">
+  <rect width="158" height="28" rx="6" fill="#121722" stroke="#24303f"/>
+  <circle cx="15" cy="14" r="5" fill="#f0a340"/>
+  <text x="27" y="18" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#e7edf4">numbers measured</text>
+</svg>

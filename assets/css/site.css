@@ -1,0 +1,381 @@
+/* KOVARA — sito di presentazione. Nessuna libreria, nessun font remoto, nessuna risorsa esterna. */
+
+:root {
+  --ink: #07090d;
+  --ink-2: #0d1117;
+  --panel: #121722;
+  --panel-2: #161d2a;
+  --line: #24303f;
+  --text: #e7edf4;
+  --muted: #9fb0c0;
+  --amber: #f0a340;
+  --amber-soft: #ffcf8a;
+  --cyan: #58c7d6;
+  --violet: #b18cf5;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --maxw: 1180px;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  color: var(--text);
+  background:
+    radial-gradient(1100px 700px at 12% -10%, rgba(240, 163, 64, .16), transparent 60%),
+    radial-gradient(900px 600px at 92% 8%, rgba(88, 199, 214, .14), transparent 62%),
+    linear-gradient(180deg, var(--ink) 0%, #090d13 40%, var(--ink) 100%);
+  background-attachment: fixed;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: var(--mono); font-size: .84rem; letter-spacing: .01em; }
+.small { font-size: .8rem; color: var(--muted); }
+code {
+  font-family: var(--mono);
+  font-size: .92em;
+  background: rgba(88, 199, 214, .1);
+  border: 1px solid rgba(88, 199, 214, .18);
+  border-radius: 6px;
+  padding: .08em .38em;
+  color: #d7f2f6;
+}
+a { color: var(--amber-soft); text-decoration: none; }
+a:hover { color: #fff; }
+
+/* --------------------------------------------------------- accessibilita'*/
+/* Link di salto: fuori schermo finche' non viene tastato con Tab. */
+.skip {
+  position: absolute; left: 12px; top: -64px; z-index: 60;
+  font-family: var(--mono); font-size: .8rem; padding: 8px 14px;
+  background: var(--amber); color: #14100a; border-radius: 8px;
+}
+.skip:focus { top: 12px; }
+:where(a, button):focus-visible {
+  outline: 2px solid var(--amber-soft); outline-offset: 3px; border-radius: 8px;
+}
+
+/* ------------------------------------------------------------------ topbar */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 12px clamp(14px, 4vw, 34px);
+  background: rgba(7, 9, 13, .82);
+  backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: baseline; gap: 12px; margin-right: auto; }
+.brand-name { font-weight: 800; letter-spacing: .22em; font-size: 1.02rem; }
+.brand-sub { color: var(--muted); }
+.mark {
+  width: 12px; height: 12px; align-self: center; border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--amber-soft), var(--amber) 45%, #7a3f07 100%);
+  box-shadow: 0 0 16px rgba(240, 163, 64, .8), 0 0 42px rgba(240, 163, 64, .35);
+}
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav a {
+  font-family: var(--mono); font-size: .8rem; color: var(--muted);
+  padding: 6px 10px; border-radius: 8px; border: 1px solid transparent;
+}
+.nav a:hover { color: var(--text); border-color: var(--line); background: rgba(255,255,255,.04); }
+.lang-toggle {
+  font-family: var(--mono); font-size: .78rem; cursor: pointer;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 14px;
+}
+.lang-toggle:hover { border-color: var(--amber); }
+.lt-sep { color: var(--line); padding: 0 2px; }
+body.lang-it .lt-it { color: var(--amber); font-weight: 700; }
+body.lang-en .lt-en { color: var(--amber); font-weight: 700; }
+
+/* -------------------------------------------------------------------- hero */
+.hero {
+  position: relative; overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+.hero-bg { position: absolute; inset: 0; z-index: 0; }
+.hero-bg img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%;
+  filter: saturate(115%) contrast(106%);
+  opacity: .52;
+  mask-image: linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.55) 55%, transparent 92%);
+}
+.beam {
+  position: absolute; inset: -30% -10% auto -10%; height: 140%;
+  background: conic-gradient(from 200deg at 62% 0%, transparent 0 12deg,
+    rgba(240,163,64,.28) 14deg, rgba(255,207,138,.16) 20deg, transparent 26deg);
+  mix-blend-mode: screen;
+  animation: sweep 14s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  0%   { transform: rotate(-8deg) translateY(-2%); opacity: .55; }
+  50%  { transform: rotate(6deg)  translateY(1%);  opacity: .9; }
+  100% { transform: rotate(-4deg) translateY(-1%); opacity: .6; }
+}
+.grain {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size: 3px 3px; opacity: .35;
+}
+.hero-inner {
+  position: relative; z-index: 1;
+  max-width: var(--maxw); margin: 0 auto;
+  padding: clamp(70px, 12vh, 140px) clamp(18px, 4vw, 34px) clamp(56px, 9vh, 96px);
+}
+.kicker { color: var(--amber-soft); margin: 0 0 14px; text-transform: uppercase; letter-spacing: .12em; }
+.title {
+  font-size: clamp(2.5rem, 7.2vw, 5.4rem); line-height: .98; margin: 0 0 20px;
+  font-weight: 800; letter-spacing: -.02em;
+  text-shadow: 0 0 60px rgba(240,163,64,.25);
+}
+.lede { max-width: 62ch; font-size: clamp(1rem, 1.4vw, 1.16rem); color: #d8e2ec; margin: 0 0 12px; }
+.lede.small { color: var(--muted); font-size: .95rem; max-width: 58ch; }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; margin: 26px 0 22px; }
+.btn {
+  font-family: var(--mono); font-size: .84rem;
+  padding: 11px 16px; border-radius: 10px;
+  border: 1px solid var(--line); color: var(--text); background: rgba(18,23,34,.72);
+}
+.btn:hover { border-color: var(--cyan); color: #fff; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--amber), #e79a3f);
+  border-color: transparent; color: #14100a; font-weight: 700;
+}
+.btn-primary:hover { filter: brightness(1.08); color: #0b0b0b; }
+.badges { display: flex; gap: 10px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.badges li {
+  font-family: var(--mono); font-size: .78rem; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px;
+  background: rgba(255,255,255,.03);
+}
+
+/* ------------------------------------------------------------------- bands */
+.band { max-width: var(--maxw); margin: 0 auto; padding: clamp(48px, 8vh, 92px) clamp(18px, 4vw, 34px); }
+.band.alt { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.022), transparent 60%); }
+.band-head { margin-bottom: 30px; }
+.band-head h2 {
+  font-size: clamp(1.5rem, 3.4vw, 2.35rem); margin: 0 0 10px; letter-spacing: -.01em;
+}
+.band-head p { color: var(--muted); max-width: 74ch; margin: 0; }
+
+/* ------------------------------------------------------------------- clips */
+/* Griglia a 2 colonne, non auto-fit: con 4 clip l'auto-fit ne faceva 3 e
+   lasciava l'ultima card da sola. 912 px di larghezza massima significano
+   445 px per colonna, cioe' le GIF da 440 e 400 px sono quasi alla loro
+   dimensione nativa (1,01x e 1,11x) invece di essere allargate a 571 px. */
+.clip-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px; max-width: 852px; margin: 0 auto; align-items: start;
+}
+.clip-card {
+  margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+}
+.clip-card img.clip { width: 100%; height: auto; display: block; background: #000; }
+.clip-card figcaption { padding: 14px 16px 18px; display: grid; gap: 8px; }
+.clip-card figcaption strong { font-size: 1.02rem; }
+.clip-card figcaption .mono { color: var(--amber-soft); }
+.clip-card figcaption span:last-child { color: var(--muted); font-size: .92rem; }
+/* Le strisce di keyframe stanno a piena larghezza: sono 1460x226 e 1040x226,
+   spezzettarle in colonne da 300 px rendeva illeggibili le didascalie dei
+   singoli keyframe (testo di 11 px che scendeva sotto i 5 px). */
+.strip-row { display: grid; gap: 18px; margin-top: 24px; grid-template-columns: 1fr; }
+.strip-row figure { margin: 0; }
+.strip-row img { width: 100%; max-width: 1460px; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.strip-row figcaption { color: var(--muted); margin-top: 6px; }
+.note { color: var(--muted); margin-top: 22px; }
+.sub { margin: 36px 0 12px; font-size: 1.06rem; letter-spacing: .01em; color: var(--amber-soft); }
+
+/* -------------------------------------------------- verdetto + etichette di tabella */
+.verdetto {
+  margin-top: 28px; padding: 18px 20px; border-left: 3px solid var(--amber);
+  background: rgba(255, 255, 255, .032); border-radius: 0 10px 10px 0;
+}
+.verdetto p { margin: 0 0 12px; max-width: 74ch; }
+.verdetto p:last-child { margin-bottom: 0; }
+.verdetto-riga { font-weight: 700; color: #fff; }
+.tab td.ok { color: #7fd1a4; font-weight: 700; }
+.tab td.ko { color: #ff9f6b; font-weight: 700; }
+.tab td.pari { color: #b9c8d6; font-weight: 700; }
+.tab td.mono.ok { color: #7fd1a4; }
+.tab td.mono.ko { color: #ff9f6b; }
+.tab td.mono.pari { color: #b9c8d6; }
+
+/* ------------------------------------------------------------------ cards */
+.card-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+}
+/* 16:9 invece di 132 px fissi: misurato con build/misura_img.py, a 132 px la
+   fascia era 333x132 (rapporto 2,52) su foto quadrate -> oggettina tagliata al
+   40% dell'altezza (+152%). Con 16:9 (333x187) il taglio scende al 56% e le
+   foto 768x448 stanno quasi esatte (+4%). */
+.card-img { overflow: hidden; aspect-ratio: 16 / 9; }
+.card-img img { width: 100%; height: 100%; object-fit: cover; opacity: .82; }
+.card h3 { margin: 14px 16px 6px; font-size: 1.06rem; }
+.card p { margin: 0 16px 18px; color: var(--muted); font-size: .94rem; }
+
+/* --------------------------------------------------------------- nodes */
+.nodes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 26px; }
+.node {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 18px;
+}
+.node-top { display: flex; align-items: center; gap: 8px; color: var(--cyan); margin-bottom: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+.node h3 { margin: 0 0 10px; font-size: 1.1rem; }
+.node ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; color: var(--muted); }
+.node ul li::before { content: "· "; color: var(--amber); }
+
+.ascii {
+  background: #05070b; border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px; overflow-x: auto; color: #cfe6ea; line-height: 1.5; white-space: pre;
+}
+/* Il diagramma esiste in due versioni statiche: nessuna traduzione via JS. */
+body.lang-en .ascii-it { display: none; }
+body.lang-it .ascii-en { display: none; }
+.ascii-narrow { display: none; }
+
+.flow h3 { margin: 10px 0 14px; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.steps li {
+  counter-increment: step; position: relative;
+  border-left: 2px solid var(--line); padding: 2px 0 2px 44px; color: #d5e0ea;
+}
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0;
+  font-family: var(--mono); font-size: .78rem; color: var(--amber);
+  border: 1px solid var(--line); border-radius: 8px; padding: 2px 7px; background: var(--panel);
+}
+
+/* -------------------------------------------------------------- experts */
+.experts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.expert {
+  display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: start;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+}
+.expert img { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; }
+.expert h3 { margin: 2px 0 4px; font-size: 1.02rem; }
+.expert p { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+.bar { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; }
+.bar span {
+  display: block; height: 6px; border-radius: 999px; width: var(--pct, 50%);
+  background: linear-gradient(90deg, var(--cyan), var(--amber));
+  box-shadow: 0 0 14px rgba(240,163,64,.35);
+}
+.bar em { font-family: var(--mono); font-style: normal; font-size: .78rem; color: var(--amber-soft); white-space: nowrap; }
+
+/* --------------------------------------------------------------- stats */
+.stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.stat {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 16px; display: grid; gap: 4px;
+}
+.stat b { font-size: 1.5rem; letter-spacing: -.01em; color: var(--amber-soft); }
+.stat span { color: var(--muted); font-size: .84rem; }
+
+/* -------------------------------------------------------------- tldr */
+.tldr { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: tl; }
+.tldr li {
+  counter-increment: tl; position: relative;
+  padding: 12px 16px 12px 46px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 12px;
+  font-family: var(--mono); font-size: .88rem; color: var(--text);
+}
+.tldr li::before {
+  content: counter(tl); position: absolute; left: 15px; top: 50%;
+  transform: translateY(-50%); color: var(--amber); font-weight: 700;
+}
+
+/* -------------------------------------------------------------- limits */
+.limits { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.limits li {
+  border-left: 3px solid var(--amber); background: rgba(240,163,64,.06);
+  border-radius: 0 12px 12px 0; padding: 10px 14px; color: #dbe5ee; font-size: .95rem;
+}
+
+/* --------------------------------------------------------------- repro */
+.repro { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.repro h3 { margin: 0 0 10px; font-size: 1.02rem; }
+.repro pre {
+  background: #05070b; border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px; overflow-x: auto; color: #d6e9ee; font-size: .82rem; line-height: 1.55;
+  /* Misurato: a 1280px i comandi in 3 colonne erano piu' larghi del loro box
+     (582-702 px contro 355 px) e parte del comando restava fuori dallo schermo.
+     Vanno a capo sui spazi invece di scorrere: nessun testo nascosto. */
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+
+/* -------------------------------------------------------------- closing */
+.closing { text-align: center; border-top: 1px solid var(--line); }
+.closing-line {
+  font-size: clamp(1.2rem, 3vw, 2rem); max-width: 42ch; margin: 0 auto 26px; font-weight: 700;
+  color: #f4f8fb;
+}
+.credits { color: var(--muted); max-width: 78ch; margin: 0 auto; text-align: left; font-size: .78rem; }
+
+.footer {
+  display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between;
+  padding: 22px clamp(18px, 4vw, 34px); border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------- tables */
+.tab { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: .92rem; }
+.tab th, .tab td {
+  text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: #dbe5ee;
+}
+.tab th {
+  font-family: var(--mono); font-size: .78rem; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em; background: rgba(255,255,255,.03);
+}
+.tab td.mono { color: var(--amber-soft); white-space: nowrap; }
+.tab tr:hover td { background: rgba(255,255,255,.025); }
+
+/* ------------------------------------------------------------- reveal in
+   L'animazione si applica solo quando il JS e' attivo (html.js, posto in head
+   prima del foglio di stile). Senza JavaScript i blocchi restano visibili. */
+html.js .reveal { opacity: 0; transform: translateY(14px); }
+html.js .reveal.in { opacity: 1; transform: none; transition: opacity .7s ease, transform .7s ease; }
+
+@media (max-width: 900px) {
+  .clip-grid { grid-template-columns: 1fr; max-width: 460px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam { animation: none; }
+  .reveal { opacity: 1; transform: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* Sotto i 760px il diagramma largo (79 caratteri) non sta: esce la variante
+   compatta (max 37 caratteri) che sta a 0,74rem senza scroll orizzontale. */
+@media (max-width: 760px) {
+  pre.ascii:not(.ascii-narrow) { display: none; }
+  pre.ascii-narrow { display: block; font-size: .74rem; line-height: 1.5; }
+}
+
+@media (max-width: 640px) {
+  /* Prima: .expert img a 100% larghezza e 120 px di altezza -> 430x120,
+     cioe' un taglio del 28% di una foto quadrata (misurato con
+     build/misura_img.py: scarto +258%). Il pollice quadrato accanto al testo
+     non taglia niente (64x64 da 512x512 = 0%) e la card resta compatta. */
+  .expert { grid-template-columns: 64px 1fr; gap: 12px; }
+  .expert img { width: 64px; height: 64px; }
+  /* Le fasce delle card: ora 16:9 anche qui (vedi sopra), su mobile diventano
+     458x258 e il taglio delle foto quadrate scende al 44%. */
+  .nav a { padding: 5px 8px; }
+  .repro pre { font-size: .76rem; }
+}
+
+@media print {
+  .topbar, .hero-bg, .cta, .lang-toggle, .skip { display: none; }
+  body { background: #fff; color: #111; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .card, .node, .stat, .expert, .clip-card { break-inside: avoid; }
+}
