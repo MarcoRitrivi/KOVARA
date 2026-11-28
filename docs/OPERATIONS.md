@@ -612,3 +612,134 @@ senza effetto; `/no_think` nel system porta testo in `content` ma con **deriva l
   `interrupted` e vengono riaccodati o marcati `needs_review`. Verificato il 2026-11-24 sul
   **processo reale** (non solo nei test automatici) con `scripts/test_restart_cycle.py`:
   13/13 verifiche critiche superate, `attempts=2`, un solo `task_completed`.
+
+## Esperto immagine: sd-server sulla Jetson (aperto il 2026-11-26)
+
+### Cosa fa
+
+Un esperto nuovo, ruolo `image`, che **genera PNG** e non testo. Non e' un esperto
+di completamento e **non ha fallback testuale**: `core/router.py` dichiara
+`"image": ["image"]`, quindi se sd-server non c'e' il task fallisce con un motivo
+dichiarato invece di finire su MiniCPM.
+
+| elemento | valore reale |
+|---|---|
+| servizio | `jetson-sd-server.service` sulla Jetson, porta 8083 |
+| endpoint | `POST /sdapi/v1/txt2img` (risposta `{images: [base64]}`) |
+| salute | `GET /sdcpp/v1/models/status` (sd-server **non** espone `/health`: il Core usa il sondaggio alternativo e dichiara `health_probe: sd-server: GET /sdcpp/v1/models/status`) |
+| uscita | PNG scritti dal Core in `data/generated/` (`image_gen_dir`), mai base64 verso Pi |
+| model_id | **da leggere** da `GET /v1/models` del servizio attivo: non dichiarato per ipotesi |
+
+### Lato Core (codice, verificato con pytest sul nodo Core)
+
+`core/config.py` ruolo `image` + impostazioni `image_gen_dir`, `image_gen_default_*`,
+`image_gen_max_mb`. `core/experts.py` `txt2img()` e `ImageGenerationResult`.
+`core/queue.py` percorso separato per i task immagine: valida i magic byte PNG
+(`\x89PNG\r\n\x1a\n`), scrive solo dentro `image_gen_dir`, non sovrascrive un file
+esistente (aggiunge il timestamp), archivia `{path, bytes, sha256, format}` e
+dichiara `degraded: nessuna_immagine_ricevuta` se il server risponde senza immagini.
+`core/api.py` accetta `negative_prompt, steps, cfg_scale, width, height, seed, count`.
+`config/experts.json` contiene la voce `image` con `installed: false`.
+
+Misurazione sul nodo Core (`.venv` reale, Python 3.11.9):
+`137 passed, 1 warning in 44.74s` di cui 11 prove nuove in `tests/test_image_generation.py`
+(trasporto finto di sd-server: salute, match modello, scrittura PNG, default del Core,
+errore del server, gate sul mismatch, nessuna sovrascrittura, router senza fallback,
+validazione parametri API).
+
+### Cosa e' stato misurato sulla Jetson (non ipotesi)
+
+- Build CUDA con CUTLASS/CuTe **non possibile su questa macchina** con llama-swap in
+  preload. Due evidenze dal journal kernel:
+  - 17:56:18 `Out of memory: Killed process 16970 (cicc) anon-rss:1732716kB` (`-j3`)
+  - 18:05:00 `Out of memory: Killed process 17639 (cicc) anon-rss:4005752kB` (`-j1`)
+  entrambi mentre compilava `src/core/cuda/cute_attention.cu`; llama-server in preload
+  occupava gia' 1,74 GB e la RAM totale e' 7607 MB.
+- Build **senza CUTLASS** (`-DSD_CUDA_CUTLASS_PATH=`, cartella `build-cuda-min`): i 5
+  file CUTLASS non vengono generati (`grep -c cute_attention build.make` = 0). Picco
+  misurato per singola compilazione: `cicc` ~500 MB di RSS. Con `-j4` la macchina sta
+  a 3,3-4,1 GB liberi.
+- CMake in una cartella nuova **non trova nvcc** perche' `/usr/local/cuda-12.6/bin` non
+  e' nel PATH di una sessione ssh non-login: `CMAKE_CUDA_COMPILER-NOTFOUND` +
+  `Compiling the CUDA compiler identification source file "CMakeCUDACompilerId.cu" failed`.
+  `scripts/jetson_build_sd_cuda.sh` ora passa `CMAKE_CUDA_COMPILER` esplicitamente e
+  rifiuta di riusare una cache con CUDA non risolto.
+- Baseline CPU SD1.5 Q4_0 (`sd-cli`, 512x512, 20 passi, cfg 6.0, seed 42):
+  **45,5 s/passo, sampling 910 s, totale 1010 s**. Non interattivo: serve la via CUDA.
+- Via CUDA misurata dopo l'installazione (Core -> sd-server, 512x512, 20 passi, cfg 6.0):
+  **29,7 s** primo task (pesi da caricare), **28,2 s** a pesi caldi, poi 31,4 / 29,3 /
+  31,0 s in tre task consecutivi. Rispetto alla CPU: **~34x**.
+- Guasto reale incontrato e risolto. Con i pesi residenti (RSS 2,9-3,9 GB) il server
+  rispondeva `HTTP 500 {"error":"line 59, column 14: diffusion compute failed"}` e nel
+  journal compariva:
+  `[E] RAM graph capacity exceeded. Requested 95445488 bytes, 12152832 bytes available, 1331733792 bytes`
+  `[E] unet segment 1/1 (graph) failed during workspace allocation --- execution_engine.cpp:608`
+  Il primo 512x512 dopo l'avvio passava, i successivi no: la RAM disponibile era scesa a
+  140 MB con llama-swap (1,74 GB) e llama-embed (0,49 GB) gia' in esecuzione.
+- Correzione **misurata** (istanza di test su porta 8084, stessa macchina):
+  `--offload-to-cpu --vae-tiling --mmap` -> **7/7 generazioni 512x512/20 consecutive**,
+  da 29,19 s a 32,91 s, RSS 3,41 GB, 1,7 GB liberi e 308 MB disponibili, preload
+  llama-swap intatto (`coder-minicpm5-2b`) e llama-embed attivo. Dopo l'adozione
+  nell'unita': 3 task consecutivi via Core (31,4 / 29,3 / 31,0 s), `NRestarts=0`,
+  **0 righe `[E]`** nel journal, `MemoryCurrent` 2,04 GB.
+  Nota: il driver di Orin dichiara `VRAM: 7607 MiB`, cioe' tutta la RAM di sistema, quindi
+  i budget interni di stable-diffusion.cpp non vedono che 2,2 GB sono gia' impegnati.
+
+### Comandi di installazione (la password non compare nei comandi)
+
+```bash
+# 1) copia dell'unita' (nessun privilegio)
+scp /home/marco/KOVARA/systemd/jetson-sd-server.service jetson@192.168.1.24:/tmp/
+
+# 2) installazione (sudo chiede il password all'operatore)
+ssh -t jetson@192.168.1.24 'sudo bash -s' < /home/marco/KOVARA/scripts/jetson_install_sd_server.sh
+
+# 3) verifiche ripetibili, senza root
+ssh jetson@192.168.1.24 'bash -s' -- --verify-only < /home/marco/KOVARA/scripts/jetson_install_sd_server.sh
+```
+
+`jetson_install_sd_server.sh` prima di scrivere l'unita' verifica binario eseguibile,
+modello presente, porta libera e stampa `--help` del binario (i flag di `ExecStart`
+vanno confrontati con l'aiuto reale, non con la documentazione). Non tocca
+`llama-swap.service` (8080) ne' `llama-embed.service` (8081, servizio protetto).
+
+### Deploy del Core
+
+```bash
+bash /home/marco/KOVARA/scripts/deploy_core.sh --diff     # anteprima
+bash /home/marco/KOVARA/scripts/deploy_core.sh --deploy   # backup core/ + sync + pytest remoto
+```
+
+`deploy_core.sh` non sincronizza `README.md`, `STATO.md` e `docs/`: il Raspberry e'
+l'unico albero con git (HEAD 4252883) e li ha piu' recenti del desktop, che non e'
+un repo. `data/` e `.venv` sono esclusi.
+
+Artefatti creati per errore da una versione precedente dello script: rsync senza
+`--relative` su un percorso annidato scriveva `KOVARA/experts.json` e
+`KOVARA/jetson/swap.yaml` invece di `config/experts.json` e `config/jetson/swap.yaml`.
+Confrontati con `md5sum` (identici agli originali) e rimossi il 2026-11-26; lo script
+ora usa `-aiR`.
+
+### Stato al 2026-11-26 (fine serata)
+
+- [x] Core: ruolo image nel codice, voce in `config/experts.json` con `model_id`
+      reale (`sd-cpp-local`, letto da `GET /v1/models`), servizio riavviato, `/experts`
+      dichiara `image: healthy=true installed=true matches=true served=sd-cpp-local`.
+- [x] Router senza fallback testuale, verificato quando il servizio era giu':
+      `NoExpertAvailable: nessun esperto disponibile per 'image': servizio non raggiungibile`
+      (journal del Core, 18:40:36 e 18:43:24) e `kovara_select_expert(kind=image)` ->
+      "scelta: nessuna, image: escluso (ConnectError)".
+- [x] Estensione Pi: `kind=image` + parametri di generazione, helper `buildTaskBody`
+      provato senza Pi (`scripts/verify_extension_transport.sh`: 20 verifiche passate).
+      Il nuovo schema pero' viene caricato alla **prossima sessione Pi**: in questa
+      sessione i parametri di generazione non sono ancora nel tool caricato.
+- [x] `sd-server` in ascolto su 8083 con unita' systemd abilitata (start all'avvio).
+- [x] Cinque PNG reali in `data/generated/` (512x512, 355-512 KB, magic PNG verificato,
+      sha256 registrato nel risultato del task). Nessun base64 verso Pi.
+- [x] Baseline CPU vs CUDA riportata sopra (1010 s contro ~29-31 s).
+- [ ] FLUX.2 klein 4B (4,65 GB di pesi) non provato: con questi numeri di RAM va fatto
+      **dopo** aver liberato il preload llama-swap o con `--offload-to-cpu` e misura
+      della RAM disponibile, non in contemporanza.
+- [ ] `image_gen_default_steps = 20` a 512x512 rende l'esperto ~30 s per immagine:
+      entro il `timeout_s = 900` di `config/experts.json`, ma e' il costo reale da
+      considerare nelle code.

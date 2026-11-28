@@ -748,3 +748,36 @@ Model Manager lato Jetson (SSH richiesto), swap modelli/llama-swap, esperti
 Coder/Vision/OCR (nessun download), memoria ibrida Nomic+FTS5, dashboard Django,
 JWT, HTTPS/WSS, backup centrali su GMKtec, notifiche multi-canale, benchmark
 completi, unità systemd installate.
+
+## 2026-11-26 — esperto immagine (role `image`) aperto sulla Jetson
+
+- Nuovo ruolo `image` con percorso separato nella coda: `POST /sdapi/v1/txt2img`,
+  validazione magic PNG, scrittura solo in `data/generated/`, descrittori
+  `{path, bytes, sha256, format}` nel risultato. Nessun base64 verso Pi.
+- Router: `"image": ["image"]`, nessun fallback su esperti di completamento.
+  Misurato mentre il servizio era giu': task fallito con `NoExpertAvailable` e
+  `kovara_select_expert(kind=image)` = "scelta: nessuna".
+- `config/experts.json`: voce `image` con `model_id` reale `sd-cpp-local` letto da
+  `GET /v1/models` del servizio installato (non dichiarato per ipotesi).
+- Servizio `jetson-sd-server.service` (porta 8083, `MemoryHigh=4200M`,
+  `MemoryMax=5200M`, `TasksMax=128`, `--weight-residency-ttl 180`). llama-swap (8080)
+  e llama-embed (8081, PROTETTO) non toccati: verificato dopo ogni installazione.
+- Build CUDA di stable-diffusion.cpp **senza CUTLASS** (`build-cuda-min`): con CUTLASS
+  l'OOM kernel ha ucciso `cicc` a 1,73 GB (`-j3`) e 4,00 GB (`-j1`) su `cute_attention.cu`.
+- Flag scelti su misura: `--offload-to-cpu --vae-tiling --mmap`. Senza `--mmap` i
+  512x512/20 consecutivi fallivano con `RAM graph capacity exceeded` (12 MB disponibili
+  su un arena da 1,33 GB); con questi flag 7/7 a 29,2-32,9 s e preload llama-swap intatto.
+- Prestazioni misurate: CPU 45,5 s/passo (1010 s totale, 512x512/20) contro CUDA
+  28,2-32,9 s per immagine. ~34x.
+- Test: 137 passed sul nodo Core (11 nuovi in `tests/test_image_generation.py`).
+- Estensione Pi: `kind=image` con `negative_prompt, steps, cfg_scale, width, height,
+  seed, count`; helper `buildTaskBody` provato fuori da Pi. Attivo dalla prossima
+  sessione Pi (le estensioni si caricano all'avvio).
+- Script nuovi/corretti: `jetson_build_sd_cuda.sh` (nvcc nel PATH, cache CUDA non
+  risolto rifiutata, `-j` adattivo), `jetson_install_sd_server.sh` (preflight con
+  `--help` reale, restart se l'unita' era gia' attiva), `deploy_core.sh` (rsync
+  `-aiR`: prima scriveva `KOVARA/experts.json` e `KOVARA/jetson/` fuori posto),
+  `raspberry_setup_key.sh`, `verify_extension_transport.sh` (scenari allineati al
+  Core remoto + gate `kind=image`).
+- Esposizione LAN della porta 8083 senza API key: scelta dichiarata, stessa della
+  Jetson per llama-swap.
