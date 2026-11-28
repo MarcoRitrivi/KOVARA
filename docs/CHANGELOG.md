@@ -7,7 +7,10 @@
 modificabili. Misurato: `github.com/marcoitrivi` -> 404, `api.github.com/users/marcoitrivi`
 -> 404. L'account non esiste, quindi **non esiste il sottodominio**: nessuna regola nel sito
 reale (redirect, CNAME, 404.html) puo' intercettare una richiesta che GitHub scarta prima
-di arrivare al repo. Correzione possibile solo rivendicando il nome.
+di arrivare al repo. Risoluzione adottata: i link sono stati **corretti alla fonte**
+dall'operatore (la `r` mancante e' stata aggiunta laddove erano pubblicati). Nessuno account
+ne' organizzazione `marcoitrivi` e' stato creato, quindi quel dominio resta 404 per chi ha
+un vecchio segnalibro.
 
 **Secondo difetto trovato verificando**: 9 doc di `main` non erano pubblicate sul Pages,
 quindi `/KOVARA/docs/STATUS.md` rispondeva 404 **anche sul dominio giusto** (12 misurati:
@@ -20,9 +23,9 @@ quindi `/KOVARA/docs/STATUS.md` rispondeva 404 **anche sul dominio giusto** (12 
   doc e rimedio per i percorsi che esistono solo su `main`.
 - `scripts/sync_docs_to_pages.sh`: confronto main -> gh-pages per hash del contenuto,
   rilevamento di doc nuove non dichiarate, push con verifica HTTP dopo il deploy.
-- `/home/marco/KOVARA-redirect/`: repo trampolino pronto (redirect a 0 s + `rel=canonical`
-  + `404.html` di recupero + `verify.py`), **non pushato**: richiede prima la creazione
-  dell'account `marcoitrivi`.
+- `/home/marco/KOVARA-redirect/`: repo trampolino preparato (redirect a 0 s + `rel=canonical`
+  + `404.html` di recupero + `verify.py`, 7/7 destinazioni verificate a 200), poi **eliminato**
+  perche' non serviva piu': non e' mai stato pushato e non esiste l'account `marcoitrivi`.
 
 **Scelta dichiarata**: `docs/OPERATIONS.md` e `docs/REMOTE_PI_NODE.md` NON sono pubblicate
 sul sito. Contengono IP della LAN (`192.168.1.16`, `192.168.1.24`), hostname dei nodi, porte
@@ -39,7 +42,8 @@ letterale negli 8 candidati ad alta entropia (sono nomi di file o placeholder tr
 | home | 200, 92415 b, invariata |
 | `build/check_site.py` sul worktree gh-pages | OK, rc=0 (212 coppie IT/EN, 0 link mancanti) |
 | `bash scripts/sync_docs_to_pages.sh --check` | 0 differenze; con prove finte rilevava `DIVERSE` + `NUOVA` |
-| dominio del refuso | ancora 404 finche' l'account non esiste |
+| dominio del refuso | 404 confermato anche dopo la chiusura: nessun account/organizzazione `marcoitrivi` creato |
+| `curl https://marcoritrivi.github.io/KOVARA` senza slash finale | 301 -> `/KOVARA/`, poi 200 (il link corretto funziona anche mal scritto) |
 
 **Lezione dichiarata**: il primo script di sync confrontava l'uscita di `sha256sum` (quindi
 anche il percorso del file) invece del contenuto: tutti gli 11 file risultavano "DIVERSE"
